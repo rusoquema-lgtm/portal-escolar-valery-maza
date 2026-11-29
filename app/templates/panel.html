@@ -18737,7 +18737,62 @@
 
 
 
-                  window.seleccionarClaseEvaluacion(clave);
+                  
+            /* FALLBACK_CLASES_EVAL */
+            if (clasesEvalMap.size === 0 && Array.isArray(matriculasEval) && matriculasEval.length > 0) {
+              const cursosUnicos = new Map();
+              for (const m of matriculasEval) {
+                const g = (m.gradoAno || "").trim();
+                const s = (m.seccion || "").trim();
+                const keyCurso = `${norm(g)}||${norm(s)}`;
+                if (!cursosUnicos.has(keyCurso)) {
+                  cursosUnicos.set(keyCurso, { gradoAno: g, seccion: s, alumnos: [] });
+                }
+                cursosUnicos.get(keyCurso).alumnos.push(m);
+              }
+              const listaAsig = (Array.isArray(asignaturasBaseEval) && asignaturasBaseEval.length > 0)
+                ? asignaturasBaseEval
+                : ["General"];
+              for (const [kCurso, cObj] of cursosUnicos.entries()) {
+                for (const asig of listaAsig) {
+                  const clave = `${kCurso}||${norm(asig)}`;
+                  if (!clasesEvalMap.has(clave)) {
+                    clasesEvalMap.set(clave, {
+                      clave,
+                      gradoAno: cObj.gradoAno,
+                      seccion: cObj.seccion,
+                      asignatura: asig,
+                      alumnos: cObj.alumnos
+                    });
+                  }
+                }
+              }
+              selectorEval.innerHTML = '<option value="">-- Elige una clase --</option>';
+              if (tarjetasEval) tarjetasEval.innerHTML = "";
+              for (const [clave, info] of clasesEvalMap.entries()) {
+                const opt = document.createElement("option");
+                opt.value = clave;
+                opt.textContent = `${info.gradoAno} "${info.seccion}" — ${info.asignatura}`;
+                selectorEval.appendChild(opt);
+                if (tarjetasEval) {
+                  const card = document.createElement("button");
+                  card.type = "button";
+                  card.className = "btn btn-sm";
+                  card.style.cssText = "text-align:left; padding:10px; display:block; width:100%;";
+                  card.innerHTML = `<strong>${info.gradoAno} "${info.seccion}"</strong><br><small>${info.asignatura} · ${info.alumnos.length} alumnos</small>`;
+                  card.onclick = () => {
+                    selectorEval.value = clave;
+                    window.seleccionarClaseEvaluacion(clave);
+                  };
+                  tarjetasEval.appendChild(card);
+                }
+              }
+            }
+            if (!selectorEval.value && selectorEval.options.length > 1) {
+              selectorEval.selectedIndex = 1;
+            }
+            
+            window.seleccionarClaseEvaluacion(clave);
 
 
 
@@ -19043,7 +19098,7 @@
 
 
 
-              theadEval.innerHTML = `<tr><th>Nombres y Apellidos</th><th>Fecha Actual (${fechaActual}) · ${info.asignatura}</th></tr>`;
+              theadEval.innerHTML = `<tr><th>Nombres y Apellidos</th><th>Calificaciones Diarias · ${info.asignatura} (${lapsoActual})</th><th>Definitiva del Lapso (${lapsoActual})</th></tr>`;
 
 
 
