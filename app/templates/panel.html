@@ -16198,7 +16198,7 @@
 
 
 
-                  <option value="">-- Elige una clase --</option>
+                  <option value="">-- Elegir clase --</option>
 
 
 
@@ -16808,99 +16808,114 @@
                 fechaEvalInput.value = `${yyyy}-${mm}-${dd}`;
               }
 
-              const rolEval = {{ (usuario.rol or "") | tojson }};
-              const asignacionesEval = [
-                {% for a in (asignaciones_docente or []) %}
-                {
-                  gradoAno: {{ (a.grado_ano or "") | tojson }},
-                  seccion: {{ (a.seccion or "") | tojson }},
-                  asignatura: {{ (a.asignatura or "") | tojson }}
-                }{% if not loop.last %},{% endif %}
-                {% endfor %}
-              ];
-              const asignaturasBaseEval = {{ (asignaturas_base if asignaturas_base is defined and asignaturas_base else ["Matemática", "Lenguaje", "Ciencias Naturales", "Ciencias Sociales"]) | tojson }};
-              const matriculasEval = [
-                {% for m in (matriculas_cuaderno or []) %}
-                {
-                  matriculaId: {{ m.id }},
-                  nombre: {{ ((m.estudiante.nombres if m.estudiante else "") ~ " " ~ (m.estudiante.apellidos if m.estudiante else "")) | trim | tojson }},
-                  gradoAno: {{ (m.grado_ano or "") | tojson }},
-                  seccion: {{ (m.seccion or "") | tojson }}
-                }{% if not loop.last %},{% endif %}
-                {% endfor %}
-              ];
-              const calificacionesPrevias = [
-                {% for c in (calificaciones or []) %}
-                {
-                  id: {{ c.id }},
-                  matriculaId: {{ c.matricula_id }},
-                  asignatura: {{ (c.asignatura or "") | tojson }},
-                  lapso: {{ (c.lapso or "1er Momento") | tojson }},
-                  nota20: {{ c.nota_20 if c.nota_20 is not none else "null" }},
-                  notaDiaria: {{ (c.nota_diaria or "") | tojson }},
-                  fecha: {{ (c.fecha or "") | tojson }},
-                  tipoCalificacion: {{ (c.tipo_calificacion or "diaria") | tojson }}
-                }{% if not loop.last %},{% endif %}
-                {% endfor %}
-              ];
-
               const norm = (s) => (s || "").toString().trim().toLowerCase();
               const clasesEvalMap = new Map();
 
-              if (rolEval === "docente" && asignacionesEval.length > 0) {
-                for (const a of asignacionesEval) {
-                  const g = (a.gradoAno || "").trim();
-                  const s = (a.seccion || "").trim();
-                  const asig = (a.asignatura || "").trim() || "Asignatura";
-                  const alumnosClase = matriculasEval.filter((m) => {
-                    const okG = !norm(g) || norm(m.gradoAno) === norm(g);
-                    const okS = !norm(s) || norm(s) === "todas" || norm(m.seccion) === norm(s);
-                    return okG && okS;
-                  });
-                  const clave = `${g}__${s}__${asig}`;
-                  clasesEvalMap.set(clave, {
-                    gradoAno: g,
-                    seccion: s,
-                    asignatura: asig,
-                    alumnos: alumnosClase
-                  });
-                }
-              }
+              try {
+                const rolEval = {{ (usuario.rol or "") | tojson }};
+                const asignacionesEval = [
+                  {% for a in (asignaciones_docente or []) %}
+                  {
+                    gradoAno: {{ (a.grado_ano or "") | tojson }},
+                    seccion: {{ (a.seccion or "") | tojson }},
+                    asignatura: {{ (a.asignatura or "") | tojson }}
+                  }{% if not loop.last %},{% endif %}
+                  {% endfor %}
+                ];
+                const asignaturasBaseEval = {{ (asignaturas_base if asignaturas_base is defined and asignaturas_base else ["Matematica", "Lenguaje", "Ciencias Naturales", "Ciencias Sociales"]) | tojson }};
+                const matriculasEval = [
+                  {% for m in (matriculas_cuaderno or matriculas or []) %}
+                  {
+                    matriculaId: {{ m.id }},
+                    nombre: {{ ((m.estudiante.nombres if m.estudiante else "") ~ " " ~ (m.estudiante.apellidos if m.estudiante else "")) | trim | tojson }},
+                    gradoAno: {{ (m.grado_ano or "") | tojson }},
+                    seccion: {{ (m.seccion or "") | tojson }}
+                  }{% if not loop.last %},{% endif %}
+                  {% endfor %}
+                ];
+                const calificacionesPrevias = [
+                  {% for c in (calificaciones or []) %}
+                  {
+                    id: {{ c.id }},
+                    matriculaId: {{ c.matricula_id }},
+                    asignatura: {{ (c.asignatura or "") | tojson }},
+                    lapso: {{ (c.lapso or "1er Momento") | tojson }},
+                    nota20: {{ c.nota_20 if c.nota_20 is not none else "null" }},
+                    notaDiaria: {{ (c.nota_diaria or "") | tojson }},
+                    fecha: {{ (c.fecha or "") | tojson }},
+                    tipoCalificacion: {{ (c.tipo_calificacion or "diaria") | tojson }}
+                  }{% if not loop.last %},{% endif %}
+                  {% endfor %}
+                ];
 
-              if (clasesEvalMap.size === 0 && matriculasEval.length > 0) {
-                const grupos = new Map();
-                for (const m of matriculasEval) {
-                  const g = (m.gradoAno || "").trim();
-                  const s = (m.seccion || "").trim();
-                  const k = `${norm(g)}__${norm(s)}`;
-                  if (!grupos.has(k)) {
-                    grupos.set(k, { gradoAno: g, seccion: s, alumnos: [] });
-                  }
-                  grupos.get(k).alumnos.push(m);
-                }
-                const listaAsig = (Array.isArray(asignaturasBaseEval) && asignaturasBaseEval.length > 0)
-                  ? asignaturasBaseEval
-                  : ["General"];
-                for (const [, grp] of grupos.entries()) {
-                  for (const asig of listaAsig) {
-                    const clave = `${grp.gradoAno}__${grp.seccion}__${asig}`;
+                window.__calificacionesPreviasEval = calificacionesPrevias;
+
+                if (rolEval === "docente" && asignacionesEval.length > 0) {
+                  for (const a of asignacionesEval) {
+                    const g = (a.gradoAno || "").trim();
+                    const s = (a.seccion || "").trim();
+                    const asig = (a.asignatura || "").trim() || "Asignatura";
+                    const alumnosClase = matriculasEval.filter((m) => {
+                      const okG = !norm(g) || norm(m.gradoAno) === norm(g);
+                      const okS = !norm(s) || norm(s) === "todas" || norm(m.seccion) === norm(s);
+                      return okG && okS;
+                    });
+                    const clave = `${g}__${s}__${asig}`;
                     clasesEvalMap.set(clave, {
-                      gradoAno: grp.gradoAno,
-                      seccion: grp.seccion,
+                      gradoAno: g,
+                      seccion: s,
                       asignatura: asig,
-                      alumnos: grp.alumnos
+                      alumnos: alumnosClase
                     });
                   }
                 }
+
+                if (clasesEvalMap.size === 0 && matriculasEval.length > 0) {
+                  const grupos = new Map();
+                  for (const m of matriculasEval) {
+                    const g = (m.gradoAno || "").trim();
+                    const s = (m.seccion || "").trim();
+                    const k = `${norm(g)}__${norm(s)}`;
+                    if (!grupos.has(k)) {
+                      grupos.set(k, { gradoAno: g, seccion: s, alumnos: [] });
+                    }
+                    grupos.get(k).alumnos.push(m);
+                  }
+                  const listaAsig = (Array.isArray(asignaturasBaseEval) && asignaturasBaseEval.length > 0)
+                    ? asignaturasBaseEval
+                    : ["General"];
+                  for (const [, grp] of grupos.entries()) {
+                    for (const asig of listaAsig) {
+                      const clave = `${grp.gradoAno}__${grp.seccion}__${asig}`;
+                      clasesEvalMap.set(clave, {
+                        gradoAno: grp.gradoAno,
+                        seccion: grp.seccion,
+                        asignatura: asig,
+                        alumnos: grp.alumnos
+                      });
+                    }
+                  }
+                }
+              } catch (errEval) {
+                console.error("Error cargando datos de evaluacion:", errEval);
               }
 
-              selectorEval.innerHTML = '<option value="">-- Elige una clase --</option>';
+              if (clasesEvalMap.size === 0) {
+                clasesEvalMap.set("general__todas__General", {
+                  gradoAno: "Curso",
+                  seccion: "General",
+                  asignatura: "Evaluacion Diaria",
+                  alumnos: []
+                });
+              }
+
+              selectorEval.innerHTML = '<option value="">-- Elegir clase --</option>';
               if (tarjetasEval) tarjetasEval.innerHTML = "";
 
               for (const [clave, info] of clasesEvalMap.entries()) {
                 const opt = document.createElement("option");
                 opt.value = clave;
-                opt.textContent = `${info.gradoAno} "${info.seccion}" — ${info.asignatura} (${info.alumnos.length})`;
+                opt.textContent = `${info.gradoAno} "${info.seccion}" - ${info.asignatura} (${info.alumnos.length})`;
                 selectorEval.appendChild(opt);
 
                 if (tarjetasEval) {
@@ -16918,11 +16933,12 @@
               }
 
               window.seleccionarClaseEvaluacion = function(clave) {
+                const califList = Array.isArray(window.__calificacionesPreviasEval) ? window.__calificacionesPreviasEval : [];
                 if (!clave || !clasesEvalMap.has(clave)) {
                   if (theadEval) {
-                    theadEval.innerHTML = "<tr><th>Estudiante</th><th>Notas Diarias (Tareas y Trabajos)</th><th>Calificación del 1er Lapso / Cierre</th></tr>";
+                    theadEval.innerHTML = "<tr><th>Estudiante</th><th>Calificaciones Diarias (Tareas y Trabajos)</th><th>Nota del Lapso (Aparte)</th></tr>";
                   }
-                  tbodyEval.innerHTML = '<tr><td colspan="3">Selecciona una clase para ver las notas diarias y la calificación del 1er lapso por separado.</td></tr>';
+                  tbodyEval.innerHTML = '<tr><td colspan="3">Pulsa "Elegir clase" arriba para seleccionar una clase y ver la tabla de calificaciones diarias.</td></tr>';
                   return;
                 }
 
@@ -16934,8 +16950,8 @@
                 if (theadEval) {
                   theadEval.innerHTML = `<tr>
                     <th>Estudiante (${info.gradoAno} "${info.seccion}")</th>
-                    <th>Notas Diarias · Aparte del Lapso (${lapsoActual})</th>
-                    <th>Nota Definitiva del Lapso (${lapsoActual})</th>
+                    <th>Calificaciones Diarias · ${info.asignatura} (${lapsoActual})</th>
+                    <th>Calificacion Definitiva del Lapso (${lapsoActual})</th>
                   </tr>`;
                 }
 
@@ -16946,20 +16962,13 @@
 
                 let rowsHtml = "";
                 for (const al of info.alumnos) {
-                  const diariasEst = calificacionesPrevias.filter(
+                  const diariasEst = califList.filter(
                     (c) => Number(c.matriculaId) === Number(al.matriculaId)
                       && norm(c.asignatura) === asigNorm
                       && norm(c.lapso || "1er Momento") === norm(lapsoActual)
                       && (c.tipoCalificacion || "diaria") === "diaria"
                   );
-
-                  const primerLapsoEst = calificacionesPrevias.find(
-                    (c) => Number(c.matriculaId) === Number(al.matriculaId)
-                      && norm(c.asignatura) === asigNorm
-                      && norm(c.lapso || "1er Momento") === norm("1er Momento")
-                      && (c.tipoCalificacion || "diaria") === "definitiva_lapso"
-                  );
-                  const defLapsoActual = calificacionesPrevias.find(
+                  const defPrev = califList.find(
                     (c) => Number(c.matriculaId) === Number(al.matriculaId)
                       && norm(c.asignatura) === asigNorm
                       && norm(c.lapso || "1er Momento") === norm(lapsoActual)
@@ -16974,23 +16983,18 @@
                     ? diariasEst.map((d) => `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#eef4fb; border:1px solid #c7daf0; font-size:0.8rem; margin:2px 4px 2px 0;">
                         <strong>${Number(d.nota20).toFixed(2)}</strong>${d.notaDiaria ? ` · ${d.notaDiaria}` : ""}${d.fecha ? ` <small>(${d.fecha})</small>` : ""}
                       </span>`).join("")
-                    : `<span style="color:#64748b; font-size:0.82rem;">Sin notas diarias registradas en ${lapsoActual}.</span>`;
-
-                  const etiquetaLapso = lapsoActual === "1er Momento" ? "1er Lapso" : lapsoActual;
+                    : `<span style="color:#64748b; font-size:0.82rem;">Sin calificaciones diarias en ${lapsoActual}.</span>`;
 
                   rowsHtml += `
                     <tr>
                       <td>
                         <strong>${al.nombre || ("Alumno #" + al.matriculaId)}</strong>
-                        <div style="margin-top:6px; font-size:0.8rem; color:#1e293b;">
-                          <strong>Notas diarias:</strong> ${promDiario !== null ? promDiario + " / 20" : "—"} <span style="color:#64748b;">(${diariasEst.length})</span>
-                        </div>
-                        <div style="margin-top:2px; font-size:0.8rem; color:#0f172a;">
-                          <strong>1er Lapso:</strong> ${primerLapsoEst && primerLapsoEst.nota20 != null ? `<strong>${Number(primerLapsoEst.nota20).toFixed(2)} / 20</strong>` : `<span style="color:#64748b;">Pendiente</span>`}
+                        <div style="margin-top:4px; font-size:0.8rem; color:#334155;">
+                          Prom. diario: <strong>${promDiario !== null ? promDiario + " / 20" : "-"}</strong>
+                          <span style="color:#64748b;">(${diariasEst.length} diarias)</span>
                         </div>
                       </td>
                       <td>
-                        <div style="font-size:0.75rem; font-weight:600; color:#1d4ed8; margin-bottom:4px;">BLOQUE INDEPENDIENTE · NOTAS DIARIAS</div>
                         <div style="margin-bottom:6px;">${chipsDiarias}</div>
                         <form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
                           <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
@@ -16999,25 +17003,22 @@
                           <input type="hidden" name="fecha" value="${fechaActual}" />
                           <input type="hidden" name="tipo_calificacion" value="diaria" />
                           <input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:96px;" placeholder="Nota (0-20)" />
-                          <input type="text" name="nota_diaria" class="inp" style="min-width:155px; flex:1;" placeholder="Tarea o trabajo diario..." />
+                          <input type="text" name="nota_diaria" class="inp" style="min-width:160px; flex:1;" placeholder="Tarea o actividad diaria..." />
                           <button type="submit" class="btn btn-sm">+ Nota diaria</button>
                         </form>
                       </td>
                       <td>
-                        <div style="font-size:0.75rem; font-weight:600; color:#047857; margin-bottom:4px;">NOTA DE ${etiquetaLapso.toUpperCase()} (APARTE)</div>
-                        <form method="post" action="${defLapsoActual ? `/calificaciones/${defLapsoActual.id}/editar` : "/calificaciones/guardar"}" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
+                        <form method="post" action="${defPrev ? `/calificaciones/${defPrev.id}/editar` : "/calificaciones/guardar"}" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
                           <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
                           <input type="hidden" name="asignatura" value="${info.asignatura}" />
                           <input type="hidden" name="lapso" value="${lapsoActual}" />
                           <input type="hidden" name="fecha" value="${fechaActual}" />
                           <input type="hidden" name="tipo_calificacion" value="definitiva_lapso" />
-                          <input type="number" name="nota_20" step="0.01" min="1" max="20" value="${defLapsoActual && defLapsoActual.nota20 != null ? defLapsoActual.nota20 : ""}" required class="inp" style="width:102px;" placeholder="${etiquetaLapso}" />
-                          <button type="submit" class="btn btn-sm">${defLapsoActual ? `Actualizar ${etiquetaLapso}` : `Guardar ${etiquetaLapso}`}</button>
+                          <input type="number" name="nota_20" step="0.01" min="1" max="20" value="${defPrev && defPrev.nota20 != null ? defPrev.nota20 : ""}" required class="inp" style="width:100px;" placeholder="Def. lapso" />
+                          <button type="submit" class="btn btn-sm">${defPrev ? "Actualizar lapso" : "Guardar lapso"}</button>
                         </form>
-                        <div style="margin-top:6px; font-size:0.8rem; color:#334155;">
-                          ${defLapsoActual
-                            ? `Registrada en ${etiquetaLapso}: <strong>${Number(defLapsoActual.nota20).toFixed(2)} / 20</strong>`
-                            : `Sin nota definitiva de ${etiquetaLapso} aún.`}
+                        <div style="margin-top:4px; font-size:0.78rem; color:#475569;">
+                          ${defPrev ? `Definitiva ${lapsoActual}: <strong>${Number(defPrev.nota20).toFixed(2)}</strong>` : `Pendiente (${lapsoActual})`}
                         </div>
                       </td>
                     </tr>
@@ -17032,6 +17033,18 @@
                 }
                 window.seleccionarClaseEvaluacion(selectorEval.value || "");
               };
+
+              if (fechaEvalInput) {
+                fechaEvalInput.addEventListener("change", window.refrescarTablaEvaluacion);
+              }
+
+              if (selectorEval.options.length > 1) {
+                selectorEval.selectedIndex = 1;
+                window.seleccionarClaseEvaluacion(selectorEval.value);
+              } else {
+                window.seleccionarClaseEvaluacion("");
+              }
+            }
 
               if (fechaEvalInput) {
                 fechaEvalInput.addEventListener("change", window.refrescarTablaEvaluacion);
@@ -24297,7 +24310,7 @@
 
 
 
-                  <option value="">-- Elige una clase --</option>
+                  <option value="">-- Elegir clase --</option>
 
 
 
