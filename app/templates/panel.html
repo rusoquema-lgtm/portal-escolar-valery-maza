@@ -17272,97 +17272,8 @@
 
 
 
-            if (clasesEvalMap.size > 0) {
+              // bloque duplicado eliminado
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              const primera = clasesEvalMap.keys().next().value;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              selectorEval.value = primera;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              window.seleccionarClaseEvaluacion(primera);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-          })();
 
 
 
@@ -42085,6 +41996,17 @@
 
 
     function verSeccion(nombre, btn) {
+  /* FORZAR_EVAL_VISIBLE */
+  setTimeout(function() {
+    if (typeof seccion !== 'undefined' && seccion === 'evaluacion') {
+      const sec = document.getElementById('view-evaluacion');
+      if (sec) sec.classList.add('active');
+      if (typeof window.refrescarTablaEvaluacion === 'function') {
+        window.refrescarTablaEvaluacion();
+      }
+    }
+  }, 60);
+
   /* REFRESH_ON_EVAL_TAB */
   setTimeout(function() {
     if (typeof seccion !== 'undefined' && seccion === 'evaluacion') {
