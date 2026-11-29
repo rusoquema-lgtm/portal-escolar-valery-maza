@@ -17260,7 +17260,7 @@
 
 
 
-            const asignaturasBaseEval = {{ asignaturas_base | tojson }};
+            const asignaturasBaseEval = {{ (asignaturas_base if asignaturas_base is defined and asignaturas_base else []) | tojson }};
 
 
 
@@ -17692,6 +17692,9 @@
 
 
 
+
+            /* BLINDAJE_CLASES_EVAL */
+            try {
 
             const clasesEvalMap = new Map();
 
@@ -18782,7 +18785,11 @@
                   card.innerHTML = `<strong>${info.gradoAno} "${info.seccion}"</strong><br><small>${info.asignatura} · ${info.alumnos.length} alumnos</small>`;
                   card.onclick = () => {
                     selectorEval.value = clave;
-                    window.seleccionarClaseEvaluacion(clave);
+                    
+            } catch (errEval) {
+              console.error('Error inicializando clases en Cuaderno de Evaluación:', errEval);
+            }
+window.seleccionarClaseEvaluacion(clave);
                   };
                   tarjetasEval.appendChild(card);
                 }
@@ -44366,6 +44373,16 @@
 
 
     function verSeccion(nombre, btn) {
+  /* REFRESH_ON_EVAL_TAB */
+  setTimeout(function() {
+    if (typeof seccion !== 'undefined' && seccion === 'evaluacion') {
+      const sel = document.getElementById('selector-clase-evaluacion');
+      if (sel && !sel.value && sel.options.length > 1) { sel.selectedIndex = 1; }
+      if (sel && sel.value && typeof window.seleccionarClaseEvaluacion === 'function') {
+        window.seleccionarClaseEvaluacion(sel.value);
+      }
+    }
+  }, 50);
 
 
 
