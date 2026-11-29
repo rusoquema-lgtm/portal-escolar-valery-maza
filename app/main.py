@@ -6824,6 +6824,7 @@ def guardar_calificacion(
 
 
     nota_diaria: str = Form(""),
+    tipo_calificacion: str = Form("diaria"),
 
 
 
