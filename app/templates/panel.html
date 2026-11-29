@@ -16180,7 +16180,7 @@
 
 
 
-                <select id="selector-clase-evaluacion" class="inp" onchange="seleccionarClaseEvaluacion(this.value)">
+                <select id="selector-clase-evaluacion" class="inp" onchange="window.seleccionarClaseEvaluacion && window.seleccionarClaseEvaluacion(this.value)">
 
 
 
@@ -16729,582 +16729,273 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        <script>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-          (function() {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            const fechaEvalInput = document.getElementById("fecha-clase-evaluacion");
-            const selectorEval = document.getElementById("selector-clase-evaluacion");
-            const lapsoEval = document.getElementById("lapso-clase-evaluacion");
-            const tarjetasEval = document.getElementById("tarjetas-clases-evaluacion");
-            const theadEval = document.getElementById("thead-evaluacion-clase");
-            const tbodyEval = document.getElementById("tbody-evaluacion-clase");
-
-            function mostrarAvisoEval(msg, esError) {
-              if (!selectorEval || !selectorEval.parentElement) return;
-              let box = document.getElementById("aviso-diag-evaluacion");
-              if (!box) {
-                box = document.createElement("div");
-                box.id = "aviso-diag-evaluacion";
-                box.style.cssText = "margin-top:8px; padding:8px 10px; border-radius:6px; font-size:0.82rem;";
-                selectorEval.parentElement.parentElement.appendChild(box);
-              }
-              box.style.background = esError ? "#fef2f2" : "#f0f9ff";
-              box.style.border = esError ? "1px solid #fca5a5" : "1px solid #bae6fd";
-              box.style.color = esError ? "#991b1b" : "#0c4a6e";
-              box.textContent = msg;
-            }
-
-            if (selectorEval && tbodyEval) {
-              if (fechaEvalInput && !fechaEvalInput.value) {
-                const hoy = new Date();
-                fechaEvalInput.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
-              }
-
-              const norm = (s) => (s || "").toString().trim().toLowerCase();
-              const clasesEvalMap = new Map();
-              let calificacionesPrevias = [];
-
-              try {
-                const rolEval = {{ (usuario.rol or "") | tojson }};
-                const asignacionesEval = [
-                  {% for a in (asignaciones_docente or []) %}
-                  {
-                    gradoAno: {{ (a.grado_ano or "") | tojson }},
-                    seccion: {{ (a.seccion or "") | tojson }},
-                    asignatura: {{ (a.asignatura or "") | tojson }}
-                  }{% if not loop.last %},{% endif %}
-                  {% endfor %}
-                ];
-                const asignaturasBaseEval = {{ (asignaturas_base if asignaturas_base is defined and asignaturas_base else ["Matematica", "Lenguaje", "Ciencias Naturales", "Ciencias Sociales"]) | tojson }};
-                const matriculasEval = [
-                  {% for m in (matriculas_cuaderno or matriculas or []) %}
-                  {
-                    matriculaId: {{ m.id }},
-                    nombre: {{ ((m.estudiante.nombres if m.estudiante else "") ~ " " ~ (m.estudiante.apellidos if m.estudiante else "")) | trim | tojson }},
-                    gradoAno: {{ (m.grado_ano or "") | tojson }},
-                    seccion: {{ (m.seccion or "") | tojson }}
-                  }{% if not loop.last %},{% endif %}
-                  {% endfor %}
-                ];
-                calificacionesPrevias = [
-                  {% for c in (calificaciones or []) %}
-                  {
-                    id: {{ c.id }},
-                    matriculaId: {{ c.matricula_id }},
-                    asignatura: {{ (c.asignatura or "") | tojson }},
-                    lapso: {{ (c.lapso or "1er Momento") | tojson }},
-                    nota20: {{ c.nota_20 if c.nota_20 is not none else "null" }},
-                    notaDiaria: {{ (c.nota_diaria or "") | tojson }},
-                    fecha: {{ (c.fecha or "") | tojson }},
-                    tipoCalificacion: {{ (c.tipo_calificacion or "diaria") | tojson }}
-                  }{% if not loop.last %},{% endif %}
-                  {% endfor %}
-                ];
-
-                if (rolEval === "docente" && asignacionesEval.length > 0) {
-                  for (const a of asignacionesEval) {
-                    const g = (a.gradoAno || "").trim();
-                    const s = (a.seccion || "").trim();
-                    const asig = (a.asignatura || "").trim() || "Asignatura";
-                    const alumnosClase = matriculasEval.filter((m) => {
-                      const okG = !norm(g) || norm(m.gradoAno) === norm(g);
-                      const okS = !norm(s) || norm(s) === "todas" || norm(m.seccion) === norm(s);
-                      return okG && okS;
-                    });
-                    clasesEvalMap.set(`${g}__${s}__${asig}`, { gradoAno: g, seccion: s, asignatura: asig, alumnos: alumnosClase });
-                  }
-                }
-
-                if (clasesEvalMap.size === 0 && matriculasEval.length > 0) {
-                  const grupos = new Map();
-                  for (const m of matriculasEval) {
-                    const g = (m.gradoAno || "").trim();
-                    const s = (m.seccion || "").trim();
-                    const k = `${norm(g)}__${norm(s)}`;
-                    if (!grupos.has(k)) grupos.set(k, { gradoAno: g, seccion: s, alumnos: [] });
-                    grupos.get(k).alumnos.push(m);
-                  }
-                  const listaAsig = (Array.isArray(asignaturasBaseEval) && asignaturasBaseEval.length > 0)
-                    ? asignaturasBaseEval
-                    : ["General"];
-                  for (const [, grp] of grupos.entries()) {
-                    for (const asig of listaAsig) {
-                      clasesEvalMap.set(`${grp.gradoAno}__${grp.seccion}__${asig}`, {
-                        gradoAno: grp.gradoAno,
-                        seccion: grp.seccion,
-                        asignatura: asig,
-                        alumnos: grp.alumnos
-                      });
-                    }
-                  }
-                }
-              } catch (errJinja) {
-                mostrarAvisoEval("Aviso al leer datos de plantilla: " + (errJinja && errJinja.message ? errJinja.message : String(errJinja)), true);
-              }
-
-              // Respaldo desde el DOM si no se cargaron clases desde variables
-              if (clasesEvalMap.size === 0) {
-                const seccionEval = document.getElementById("view-evaluacion");
-                if (seccionEval) {
-                  const filas = seccionEval.querySelectorAll("table tbody tr");
-                  filas.forEach((tr) => {
-                    const celdas = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent.trim()).filter(Boolean);
-                    if (celdas.length >= 2) {
-                      const g = celdas[0] || "Curso";
-                      const s = celdas[1] || "A";
-                      const asig = celdas[2] || "Calificación Diaria";
-                      const clave = `${g}__${s}__${asig}`;
-                      if (!clasesEvalMap.has(clave)) {
-                        clasesEvalMap.set(clave, { gradoAno: g, seccion: s, asignatura: asig, alumnos: [] });
-                      }
-                    }
-                  });
-                }
-              }
-
-              if (clasesEvalMap.size === 0) {
-                clasesEvalMap.set("clase-general__U__Calificaciones Diarias", {
-                  gradoAno: "Clase",
-                  seccion: "General",
-                  asignatura: "Calificaciones Diarias",
-                  alumnos: []
-                });
-                mostrarAvisoEval("No llegaron asignaciones ni matrículas a esta vista; se habilitó una clase base para probar el registro.", false);
-              }
-
-              window.__calificacionesPreviasEval = calificacionesPrevias;
-              selectorEval.innerHTML = '<option value="">-- Elegir clase --</option>';
-              if (tarjetasEval) tarjetasEval.innerHTML = "";
-
-              for (const [clave, info] of clasesEvalMap.entries()) {
-                const opt = document.createElement("option");
-                opt.value = clave;
-                opt.textContent = `${info.gradoAno} "${info.seccion}" - ${info.asignatura} (${info.alumnos.length})`;
-                selectorEval.appendChild(opt);
-
-                if (tarjetasEval) {
-                  const card = document.createElement("button");
-                  card.type = "button";
-                  card.className = "btn btn-sm";
-                  card.style.cssText = "text-align:left; padding:10px; display:block; width:100%;";
-                  card.innerHTML = `<strong>${info.gradoAno} "${info.seccion}"</strong><br><small>${info.asignatura} · ${info.alumnos.length} alumnos</small>`;
-                  card.onclick = () => {
-                    selectorEval.value = clave;
-                    window.seleccionarClaseEvaluacion(clave);
-                  };
-                  tarjetasEval.appendChild(card);
-                }
-              }
-
-              window.seleccionarClaseEvaluacion = function(clave) {
-                const califList = Array.isArray(window.__calificacionesPreviasEval) ? window.__calificacionesPreviasEval : [];
-                if (!clave || !clasesEvalMap.has(clave)) {
-                  if (theadEval) {
-                    theadEval.innerHTML = "<tr><th>Estudiante</th><th>Calificaciones Diarias</th><th>Calificación del 1er Lapso</th></tr>";
-                  }
-                  tbodyEval.innerHTML = '<tr><td colspan="3">Pulsa "Elegir clase" arriba para seleccionar una clase y ver la tabla de calificaciones diarias.</td></tr>';
-                  return;
-                }
-
-                const info = clasesEvalMap.get(clave);
-                const fechaActual = (fechaEvalInput && fechaEvalInput.value) ? fechaEvalInput.value : new Date().toISOString().slice(0, 10);
-                const lapsoActual = (lapsoEval && lapsoEval.value) ? lapsoEval.value : "1er Momento";
-                const asigNorm = norm(info.asignatura);
-
-                if (theadEval) {
-                  theadEval.innerHTML = `<tr>
-                    <th>Estudiante (${info.gradoAno} "${info.seccion}")</th>
-                    <th>Calificaciones Diarias · ${info.asignatura} (${lapsoActual})</th>
-                    <th>Calificación Definitiva del Lapso (${lapsoActual})</th>
-                  </tr>`;
-                }
-
-                if (!info.alumnos || !info.alumnos.length) {
-                  tbodyEval.innerHTML = `<tr><td colspan="3">Clase seleccionada: <strong>${info.gradoAno} "${info.seccion}" - ${info.asignatura}</strong>. No hay alumnos cargados en esta matrícula para mostrar filas.</td></tr>`;
-                  return;
-                }
-
-                let rowsHtml = "";
-                for (const al of info.alumnos) {
-                  const diariasEst = califList.filter(
-                    (c) => Number(c.matriculaId) === Number(al.matriculaId)
-                      && norm(c.asignatura) === asigNorm
-                      && norm(c.lapso || "1er Momento") === norm(lapsoActual)
-                      && (c.tipoCalificacion || "diaria") === "diaria"
-                  );
-                  const defPrev = califList.find(
-                    (c) => Number(c.matriculaId) === Number(al.matriculaId)
-                      && norm(c.asignatura) === asigNorm
-                      && norm(c.lapso || "1er Momento") === norm(lapsoActual)
-                      && (c.tipoCalificacion || "diaria") === "definitiva_lapso"
-                  );
-
-                  const promDiario = diariasEst.length
-                    ? (diariasEst.reduce((acc, x) => acc + Number(x.nota20 || 0), 0) / diariasEst.length).toFixed(2)
-                    : null;
-
-                  const chipsDiarias = diariasEst.length
-                    ? diariasEst.map((d) => `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#eef4fb; border:1px solid #c7daf0; font-size:0.8rem; margin:2px 4px 2px 0;">
-                        <strong>${Number(d.nota20).toFixed(2)}</strong>${d.notaDiaria ? ` · ${d.notaDiaria}` : ""}${d.fecha ? ` <small>(${d.fecha})</small>` : ""}
-                      </span>`).join("")
-                    : `<span style="color:#64748b; font-size:0.82rem;">Sin calificaciones diarias en ${lapsoActual}.</span>`;
-
-                  rowsHtml += `
-                    <tr>
-                      <td>
-                        <strong>${al.nombre || ("Alumno #" + al.matriculaId)}</strong>
-                        <div style="margin-top:4px; font-size:0.8rem; color:#334155;">
-                          Prom. diario: <strong>${promDiario !== null ? promDiario + " / 20" : "-"}</strong>
-                          <span style="color:#64748b;">(${diariasEst.length} diarias)</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div style="margin-bottom:6px;">${chipsDiarias}</div>
-                        <form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
-                          <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
-                          <input type="hidden" name="asignatura" value="${info.asignatura}" />
-                          <input type="hidden" name="lapso" value="${lapsoActual}" />
-                          <input type="hidden" name="fecha" value="${fechaActual}" />
-                          <input type="hidden" name="tipo_calificacion" value="diaria" />
-                          <input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:96px;" placeholder="Nota (0-20)" />
-                          <input type="text" name="nota_diaria" class="inp" style="min-width:160px; flex:1;" placeholder="Tarea o actividad diaria..." />
-                          <button type="submit" class="btn btn-sm">+ Nota diaria</button>
-                        </form>
-                      </td>
-                      <td>
-                        <form method="post" action="${defPrev ? `/calificaciones/${defPrev.id}/editar` : "/calificaciones/guardar"}" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
-                          <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
-                          <input type="hidden" name="asignatura" value="${info.asignatura}" />
-                          <input type="hidden" name="lapso" value="${lapsoActual}" />
-                          <input type="hidden" name="fecha" value="${fechaActual}" />
-                          <input type="hidden" name="tipo_calificacion" value="definitiva_lapso" />
-                          <input type="number" name="nota_20" step="0.01" min="1" max="20" value="${defPrev && defPrev.nota20 != null ? defPrev.nota20 : ""}" required class="inp" style="width:100px;" placeholder="Def. lapso" />
-                          <button type="submit" class="btn btn-sm">${defPrev ? "Actualizar lapso" : "Guardar lapso"}</button>
-                        </form>
-                        <div style="margin-top:4px; font-size:0.78rem; color:#475569;">
-                          ${defPrev ? `Definitiva ${lapsoActual}: <strong>${Number(defPrev.nota20).toFixed(2)}</strong>` : `Pendiente (${lapsoActual})`}
-                        </div>
-                      </td>
-                    </tr>
-                  `;
-                }
-                tbodyEval.innerHTML = rowsHtml;
-              };
-
-              if (selectorEval.options.length > 1) {
-                selectorEval.selectedIndex = 1;
-                window.seleccionarClaseEvaluacion(selectorEval.value);
-              } else {
-                window.seleccionarClaseEvaluacion("");
-              }
-            }
-
-              window.refrescarTablaEvaluacion = function() {
-                if (!selectorEval.value && selectorEval.options.length > 1) {
-                  selectorEval.selectedIndex = 1;
-                }
-                window.seleccionarClaseEvaluacion(selectorEval.value || "");
-              };
-
-              if (fechaEvalInput) {
-                fechaEvalInput.addEventListener("change", window.refrescarTablaEvaluacion);
-              }
-
-              if (selectorEval.options.length > 1) {
-                selectorEval.selectedIndex = 1;
-                window.seleccionarClaseEvaluacion(selectorEval.value);
-              } else {
-                window.seleccionarClaseEvaluacion("");
-              }
-            }
-
-              if (fechaEvalInput) {
-                fechaEvalInput.addEventListener("change", window.refrescarTablaEvaluacion);
-              }
-
-              if (selectorEval.options.length > 1) {
-                selectorEval.selectedIndex = 1;
-                window.seleccionarClaseEvaluacion(selectorEval.value);
-              } else {
-                window.seleccionarClaseEvaluacion("");
-              }
-            }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              tbodyEval.innerHTML = rowsHtml;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            window.refrescarTablaEvaluacion = function() {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              if (selectorEval && selectorEval.value) {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                window.seleccionarClaseEvaluacion(selectorEval.value);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            fechaEvalInput.addEventListener("change", window.refrescarTablaEvaluacion);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-              // bloque duplicado eliminado
+(function() {
+  const fechaEvalInput = document.getElementById("fecha-clase-evaluacion");
+  const selectorEval = document.getElementById("selector-clase-evaluacion");
+  const lapsoEval = document.getElementById("lapso-clase-evaluacion");
+  const tarjetasEval = document.getElementById("tarjetas-clases-evaluacion");
+  const theadEval = document.getElementById("thead-evaluacion-clase");
+  const tbodyEval = document.getElementById("tbody-evaluacion-clase");
+
+  if (!selectorEval || !tbodyEval) return;
+
+  if (fechaEvalInput && !fechaEvalInput.value) {
+    const hoy = new Date();
+    fechaEvalInput.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+  }
+
+  const norm = (s) => (s || "").toString().trim().toLowerCase();
+  const clasesEvalMap = new Map();
+  let calificacionesPrevias = [];
+
+  try {
+    const rolEval = {{ (usuario.rol or "") | tojson }};
+    const asignacionesEval = [
+      {% for a in (asignaciones_docente or []) %}
+      {
+        gradoAno: {{ (a.grado_ano or "") | tojson }},
+        seccion: {{ (a.seccion or "") | tojson }},
+        asignatura: {{ (a.asignatura or "") | tojson }}
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ];
+    const asignaturasBaseEval = {{ (asignaturas_base if asignaturas_base is defined and asignaturas_base else ["Matematica", "Lenguaje", "Ciencias Naturales", "Ciencias Sociales"]) | tojson }};
+    const matriculasEval = [
+      {% for m in (matriculas_cuaderno or matriculas or []) %}
+      {
+        matriculaId: {{ m.id }},
+        nombre: {{ ((m.estudiante.nombres if m.estudiante else "") ~ " " ~ (m.estudiante.apellidos if m.estudiante else "")) | trim | tojson }},
+        gradoAno: {{ (m.grado_ano or "") | tojson }},
+        seccion: {{ (m.seccion or "") | tojson }}
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ];
+    calificacionesPrevias = [
+      {% for c in (calificaciones or []) %}
+      {
+        id: {{ c.id }},
+        matriculaId: {{ c.matricula_id }},
+        asignatura: {{ (c.asignatura or "") | tojson }},
+        lapso: {{ (c.lapso or "1er Momento") | tojson }},
+        nota20: {{ c.nota_20 if c.nota_20 is not none else "null" }},
+        notaDiaria: {{ (c.nota_diaria or "") | tojson }},
+        fecha: {{ (c.fecha or "") | tojson }},
+        tipoCalificacion: {{ (c.tipo_calificacion or "diaria") | tojson }}
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ];
+
+    if (rolEval === "docente" && asignacionesEval.length > 0) {
+      for (const a of asignacionesEval) {
+        const g = (a.gradoAno || "").trim();
+        const s = (a.seccion || "").trim();
+        const asig = (a.asignatura || "").trim() || "Asignatura";
+        const alumnosClase = matriculasEval.filter((m) => {
+          const okG = !norm(g) || norm(m.gradoAno) === norm(g);
+          const okS = !norm(s) || norm(s) === "todas" || norm(m.seccion) === norm(s);
+          return okG && okS;
+        });
+        clasesEvalMap.set(`${g}__${s}__${asig}`, { gradoAno: g, seccion: s, asignatura: asig, alumnos: alumnosClase });
+      }
+    }
+
+    if (clasesEvalMap.size === 0 && matriculasEval.length > 0) {
+      const grupos = new Map();
+      for (const m of matriculasEval) {
+        const g = (m.gradoAno || "").trim();
+        const s = (m.seccion || "").trim();
+        const k = `${norm(g)}__${norm(s)}`;
+        if (!grupos.has(k)) grupos.set(k, { gradoAno: g, seccion: s, alumnos: [] });
+        grupos.get(k).alumnos.push(m);
+      }
+      const listaAsig = (Array.isArray(asignaturasBaseEval) && asignaturasBaseEval.length > 0)
+        ? asignaturasBaseEval
+        : ["General"];
+      for (const [, grp] of grupos.entries()) {
+        for (const asig of listaAsig) {
+          clasesEvalMap.set(`${grp.gradoAno}__${grp.seccion}__${asig}`, {
+            gradoAno: grp.gradoAno,
+            seccion: grp.seccion,
+            asignatura: asig,
+            alumnos: grp.alumnos
+          });
+        }
+      }
+    }
+  } catch (errEval) {
+    console.error("Error cargando datos de evaluacion:", errEval);
+  }
+
+  if (clasesEvalMap.size === 0) {
+    clasesEvalMap.set("clase-general__U__Calificaciones Diarias", {
+      gradoAno: "Curso",
+      seccion: "General",
+      asignatura: "Calificaciones Diarias",
+      alumnos: []
+    });
+  }
+
+  window.__calificacionesPreviasEval = calificacionesPrevias;
+  selectorEval.innerHTML = '<option value="">-- Elegir clase --</option>';
+  if (tarjetasEval) tarjetasEval.innerHTML = "";
+
+  for (const [clave, info] of clasesEvalMap.entries()) {
+    const opt = document.createElement("option");
+    opt.value = clave;
+    opt.textContent = `${info.gradoAno} "${info.seccion}" - ${info.asignatura} (${info.alumnos.length})`;
+    selectorEval.appendChild(opt);
+
+    if (tarjetasEval) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-sm";
+      btn.style.cssText = "text-align:left; padding:10px; display:block; width:100%;";
+      btn.innerHTML = `<strong>${info.gradoAno} "${info.seccion}"</strong><br><small>${info.asignatura} · ${info.alumnos.length} alumnos</small>`;
+      btn.onclick = () => {
+        selectorEval.value = clave;
+        window.seleccionarClaseEvaluacion(clave);
+      };
+      tarjetasEval.appendChild(btn);
+    }
+  }
+
+  function buscarDefLapso(califList, matriculaId, asigNorm, nombreLapso) {
+    return califList.find(
+      (c) => Number(c.matriculaId) === Number(matriculaId)
+        && norm(c.asignatura) === asigNorm
+        && norm(c.lapso || "1er Momento") === norm(nombreLapso)
+        && (c.tipoCalificacion || "diaria") === "definitiva_lapso"
+    );
+  }
+
+  function renderFormLapso(al, info, fechaActual, lapsoEtiqueta, tituloCorto, regPrev) {
+    const actionUrl = regPrev ? `/calificaciones/${regPrev.id}/editar` : "/calificaciones/guardar";
+    const valActual = (regPrev && regPrev.nota20 != null) ? regPrev.nota20 : "";
+    const textoBtn = regPrev ? `Actualizar ${tituloCorto}` : `Guardar ${tituloCorto}`;
+    return `
+      <div style="margin-bottom:8px; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc;">
+        <div style="font-size:0.74rem; font-weight:600; color:#0f172a; margin-bottom:4px;">${lapsoEtiqueta}</div>
+        <form method="post" action="${actionUrl}" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
+          <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
+          <input type="hidden" name="asignatura" value="${info.asignatura}" />
+          <input type="hidden" name="lapso" value="${lapsoEtiqueta}" />
+          <input type="hidden" name="fecha" value="${fechaActual}" />
+          <input type="hidden" name="tipo_calificacion" value="definitiva_lapso" />
+          <input type="number" name="nota_20" step="0.01" min="0" max="20" value="${valActual}" required class="inp" style="width:88px;" placeholder="0-20" />
+          <button type="submit" class="btn btn-sm">${textoBtn}</button>
+        </form>
+        <div style="margin-top:3px; font-size:0.76rem; color:#334155;">
+          ${regPrev && regPrev.nota20 != null ? `Guardada: <strong>${Number(regPrev.nota20).toFixed(2)} / 20</strong>` : "Sin guardar"}
+        </div>
+      </div>
+    `;
+  }
+
+  window.seleccionarClaseEvaluacion = function(clave) {
+    const califList = Array.isArray(window.__calificacionesPreviasEval) ? window.__calificacionesPreviasEval : [];
+    if (!clave || !clasesEvalMap.has(clave)) {
+      if (theadEval) {
+        theadEval.innerHTML = "<tr><th>Estudiante</th><th>Calificaciones Diarias</th><th>1er Lapso y Demás Lapsos</th></tr>";
+      }
+      tbodyEval.innerHTML = '<tr><td colspan="3">Pulsa "Elegir clase" para seleccionar una clase y ver la tabla de calificaciones diarias y lapsos.</td></tr>';
+      return;
+    }
+
+    const info = clasesEvalMap.get(clave);
+    const fechaActual = (fechaEvalInput && fechaEvalInput.value) ? fechaEvalInput.value : new Date().toISOString().slice(0, 10);
+    const lapsoActual = (lapsoEval && lapsoEval.value) ? lapsoEval.value : "1er Momento";
+    const asigNorm = norm(info.asignatura);
+
+    if (theadEval) {
+      theadEval.innerHTML = `<tr>
+        <th>Estudiante (${info.gradoAno} "${info.seccion}")</th>
+        <th>Calificaciones Diarias · ${info.asignatura} (${lapsoActual})</th>
+        <th>1er Lapso y Demás Lapsos (Aparte)</th>
+      </tr>`;
+    }
+
+    if (!info.alumnos || !info.alumnos.length) {
+      tbodyEval.innerHTML = `<tr><td colspan="3">Clase: <strong>${info.gradoAno} "${info.seccion}" - ${info.asignatura}</strong>. No hay alumnos en esta clase.</td></tr>`;
+      return;
+    }
+
+    let rowsHtml = "";
+    for (const al of info.alumnos) {
+      const diariasEst = califList.filter(
+        (c) => Number(c.matriculaId) === Number(al.matriculaId)
+          && norm(c.asignatura) === asigNorm
+          && norm(c.lapso || "1er Momento") === norm(lapsoActual)
+          && (c.tipoCalificacion || "diaria") === "diaria"
+      );
+      const reg1er = buscarDefLapso(califList, al.matriculaId, asigNorm, "1er Momento");
+      const reg2do = buscarDefLapso(califList, al.matriculaId, asigNorm, "2do Momento");
+      const reg3er = buscarDefLapso(califList, al.matriculaId, asigNorm, "3er Momento");
+
+      const promDiario = diariasEst.length
+        ? (diariasEst.reduce((acc, x) => acc + Number(x.nota20 || 0), 0) / diariasEst.length).toFixed(2)
+        : null;
+
+      const chipsDiarias = diariasEst.length
+        ? diariasEst.map((d) => `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#eef4fb; border:1px solid #c7daf0; font-size:0.8rem; margin:2px 4px 2px 0;">
+            <strong>${Number(d.nota20).toFixed(2)}</strong>${d.notaDiaria ? ` · ${d.notaDiaria}` : ""}${d.fecha ? ` <small>(${d.fecha})</small>` : ""}
+          </span>`).join("")
+        : `<span style="color:#64748b; font-size:0.82rem;">Sin calificaciones diarias en ${lapsoActual}.</span>`;
+
+      rowsHtml += `
+        <tr>
+          <td>
+            <strong>${al.nombre || ("Alumno #" + al.matriculaId)}</strong>
+            <div style="margin-top:6px; font-size:0.8rem; color:#1e293b;">
+              <strong>Diarias:</strong> ${promDiario !== null ? promDiario + " / 20" : "-"} <span style="color:#64748b;">(${diariasEst.length})</span>
+            </div>
+            <div style="margin-top:2px; font-size:0.8rem; color:#0f172a;">
+              <strong>1er Lapso:</strong> ${reg1er && reg1er.nota20 != null ? `<strong>${Number(reg1er.nota20).toFixed(2)}</strong>` : "Pendiente"}
+              · <strong>2do:</strong> ${reg2do && reg2do.nota20 != null ? `<strong>${Number(reg2do.nota20).toFixed(2)}</strong>` : "Pendiente"}
+              · <strong>3er:</strong> ${reg3er && reg3er.nota20 != null ? `<strong>${Number(reg3er.nota20).toFixed(2)}</strong>` : "Pendiente"}
+            </div>
+          </td>
+          <td>
+            <div style="margin-bottom:6px;">${chipsDiarias}</div>
+            <form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
+              <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
+              <input type="hidden" name="asignatura" value="${info.asignatura}" />
+              <input type="hidden" name="lapso" value="${lapsoActual}" />
+              <input type="hidden" name="fecha" value="${fechaActual}" />
+              <input type="hidden" name="tipo_calificacion" value="diaria" />
+              <input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:92px;" placeholder="Nota (0-20)" />
+              <input type="text" name="nota_diaria" class="inp" style="min-width:150px; flex:1;" placeholder="Tarea o actividad diaria..." />
+              <button type="submit" class="btn btn-sm">+ Nota diaria</button>
+            </form>
+          </td>
+          <td>
+            ${renderFormLapso(al, info, fechaActual, "1er Momento", "1er Lapso", reg1er)}
+            ${renderFormLapso(al, info, fechaActual, "2do Momento", "2do Lapso", reg2do)}
+            ${renderFormLapso(al, info, fechaActual, "3er Momento", "3er Lapso", reg3er)}
+          </td>
+        </tr>
+      `;
+    }
+    tbodyEval.innerHTML = rowsHtml;
+  };
+
+  window.refrescarTablaEvaluacion = function() {
+    if (!selectorEval.value && selectorEval.options.length > 1) {
+      selectorEval.selectedIndex = 1;
+    }
+    window.seleccionarClaseEvaluacion(selectorEval.value || "");
+  };
+
+  if (fechaEvalInput) fechaEvalInput.addEventListener("change", window.refrescarTablaEvaluacion);
+  if (lapsoEval) lapsoEval.addEventListener("change", window.refrescarTablaEvaluacion);
+
+  if (selectorEval.options.length > 1) {
+    selectorEval.selectedIndex = 1;
+    window.seleccionarClaseEvaluacion(selectorEval.value);
+  } else {
+    window.seleccionarClaseEvaluacion("");
+  }
+})();
+plicado eliminado
 
 
 
