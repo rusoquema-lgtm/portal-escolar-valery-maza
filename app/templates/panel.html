@@ -17602,7 +17602,8 @@
 
 
 
-                fecha: {{ (c.fecha or "") | tojson }}
+                fecha: {{ (c.fecha or "") | tojson }},
+                  tipoCalificacion: {{ (c.tipo_calificacion or "diaria") | tojson }}
 
 
 
@@ -19204,636 +19205,65 @@
 
 
 
-                const prev = calificacionesPrevias.find(
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                const diariasEst = calificacionesPrevias.filter(
                   (c) => c.matriculaId === al.matriculaId
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                     && norm(c.asignatura) === asigNorm
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                    && (!fechaActual || !c.fecha || c.fecha === fechaActual)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                    && norm(c.lapso || "1er Momento") === norm(lapsoActual)
+                    && (c.tipoCalificacion || "diaria") === "diaria"
                 );
+                const defPrev = calificacionesPrevias.find(
+                  (c) => c.matriculaId === al.matriculaId
+                    && norm(c.asignatura) === asigNorm
+                    && norm(c.lapso || "1er Momento") === norm(lapsoActual)
+                    && (c.tipoCalificacion || "diaria") === "definitiva_lapso"
+                );
+                const promDiario = diariasEst.length
+                  ? (diariasEst.reduce((acc, x) => acc + Number(x.nota20 || 0), 0) / diariasEst.length).toFixed(2)
+                  : null;
+                const chipsDiarias = diariasEst.length
+                  ? diariasEst.map((d) => `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#eef4fb; border:1px solid #c7daf0; font-size:0.8rem; margin:2px 4px 2px 0;">
+                      <strong>${Number(d.nota20).toFixed(2)}</strong>${d.notaDiaria ? ` · ${d.notaDiaria}` : ""}${d.fecha ? ` <small>(${d.fecha})</small>` : ""}
+                    </span>`).join("")
+                  : `<span style="color:#64748b; font-size:0.82rem;">Sin notas diarias en ${lapsoActual}.</span>`;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                if (prev) {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                  rowsHtml += `
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                rowsHtml += `
                     <tr>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                      <td><strong>${al.nombre}</strong></td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                       <td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                        <form method="post" action="/calificaciones/${prev.id}/editar" style="display:flex; gap:6px; align-items:center; margin:0;">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                          <input type="hidden" name="fecha" class="campo-fecha-eval" value="${fechaActual}" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                          <input type="number" name="nota_20" step="0.01" min="1" max="20" value="${prev.nota20 ?? ""}" required class="inp" style="width:100px;" placeholder="1 - 20" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                          <button type="submit" class="btn btn-sm">Actualizar</button>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                        </form>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                        <strong>${al.nombre}</strong>
+                        <div style="margin-top:4px; font-size:0.8rem; color:#334155;">
+                          Prom. diario orientativo: <strong>${promDiario !== null ? promDiario + " / 20" : "—"}</strong>
+                          <span style="color:#64748b;">(${diariasEst.length} reg.)</span>
+                        </div>
                       </td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                    </tr>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                  `;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                } else {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                  rowsHtml += `
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                    <tr>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                      <td><strong>${al.nombre}</strong></td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                       <td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                        <div style="margin-bottom:6px;">${chipsDiarias}</div>
                         <form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                           <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                           <input type="hidden" name="asignatura" value="${info.asignatura}" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                           <input type="hidden" name="lapso" class="campo-lapso-eval" value="${lapsoActual}" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                           <input type="hidden" name="fecha" class="campo-fecha-eval" value="${fechaActual}" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                          <input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:105px;" placeholder="Calificación" />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                          <input type="text" name="nota_diaria" class="inp" style="min-width:190px; flex:1;" placeholder="Nota diaria (${fechaActual || 'hoy'})..." />
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                          <button type="submit" class="btn-save" style="padding:5px 10px; font-size:12px;">Guardar</button>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                          <input type="hidden" name="tipo_calificacion" value="diaria" />
+                          <input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:96px;" placeholder="Nota (0-20)" />
+                          <input type="text" name="nota_diaria" class="inp" style="min-width:165px; flex:1;" placeholder="Tarea o trabajo diario..." />
+                          <button type="submit" class="btn btn-sm">+ Nota diaria</button>
                         </form>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                       </td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                      <td>
+                        <form method="post" action="${defPrev ? `/calificaciones/${defPrev.id}/editar` : "/calificaciones/guardar"}" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">
+                          <input type="hidden" name="matricula_id" value="${al.matriculaId}" />
+                          <input type="hidden" name="asignatura" value="${info.asignatura}" />
+                          <input type="hidden" name="lapso" class="campo-lapso-eval" value="${lapsoActual}" />
+                          <input type="hidden" name="fecha" class="campo-fecha-eval" value="${fechaActual}" />
+                          <input type="hidden" name="tipo_calificacion" value="definitiva_lapso" />
+                          <input type="number" name="nota_20" step="0.01" min="1" max="20" value="${defPrev && defPrev.nota20 != null ? defPrev.nota20 : ""}" required class="inp" style="width:100px;" placeholder="Def. lapso" />
+                          <button type="submit" class="btn btn-sm">${defPrev ? "Actualizar lapso" : "Guardar lapso"}</button>
+                        </form>
+                        <div style="margin-top:4px; font-size:0.78rem; color:#475569;">
+                          ${defPrev ? `Definitiva ${lapsoActual}: <strong>${Number(defPrev.nota20).toFixed(2)}</strong>` : `Pendiente (${lapsoActual})`}
+                        </div>
+                      </td>
                     </tr>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                   `;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                 }
 
 

@@ -371,6 +371,10 @@ class Calificacion(Base):
 
 
 
+    tipo_calificacion = Column(String(25), nullable=False, server_default="diaria", default="diaria")
+
+
+
 
 
 

@@ -219,6 +219,10 @@ try:
 
 
 
+        conn.execute(text("ALTER TABLE calificaciones ADD COLUMN IF NOT EXISTS tipo_calificacion VARCHAR(25) DEFAULT 'diaria'"))
+
+
+
 
 
 
@@ -6852,8 +6856,13 @@ def guardar_calificacion(
             lapso=(lapso or "1er Momento").strip(),
             nota_20=nota_20,
         )
+        tipo_limpio = (tipo_calificacion or "diaria").strip().lower()
+        if tipo_limpio not in {"diaria", "definitiva_lapso"}:
+            tipo_limpio = "diaria"
         if hasattr(nuevo_reg, "nota_diaria"):
             nuevo_reg.nota_diaria = nota_diaria_limpia
+        if hasattr(nuevo_reg, "tipo_calificacion"):
+            nuevo_reg.tipo_calificacion = tipo_limpio
         db.add(nuevo_reg)
         db.commit()
     except Exception as exc:
