@@ -16799,17 +16799,30 @@
             const theadEval = document.getElementById("thead-evaluacion-clase");
             const tbodyEval = document.getElementById("tbody-evaluacion-clase");
 
+            function mostrarAvisoEval(msg, esError) {
+              if (!selectorEval || !selectorEval.parentElement) return;
+              let box = document.getElementById("aviso-diag-evaluacion");
+              if (!box) {
+                box = document.createElement("div");
+                box.id = "aviso-diag-evaluacion";
+                box.style.cssText = "margin-top:8px; padding:8px 10px; border-radius:6px; font-size:0.82rem;";
+                selectorEval.parentElement.parentElement.appendChild(box);
+              }
+              box.style.background = esError ? "#fef2f2" : "#f0f9ff";
+              box.style.border = esError ? "1px solid #fca5a5" : "1px solid #bae6fd";
+              box.style.color = esError ? "#991b1b" : "#0c4a6e";
+              box.textContent = msg;
+            }
+
             if (selectorEval && tbodyEval) {
               if (fechaEvalInput && !fechaEvalInput.value) {
                 const hoy = new Date();
-                const yyyy = hoy.getFullYear();
-                const mm = String(hoy.getMonth() + 1).padStart(2, "0");
-                const dd = String(hoy.getDate()).padStart(2, "0");
-                fechaEvalInput.value = `${yyyy}-${mm}-${dd}`;
+                fechaEvalInput.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
               }
 
               const norm = (s) => (s || "").toString().trim().toLowerCase();
               const clasesEvalMap = new Map();
+              let calificacionesPrevias = [];
 
               try {
                 const rolEval = {{ (usuario.rol or "") | tojson }};
@@ -16833,7 +16846,7 @@
                   }{% if not loop.last %},{% endif %}
                   {% endfor %}
                 ];
-                const calificacionesPrevias = [
+                calificacionesPrevias = [
                   {% for c in (calificaciones or []) %}
                   {
                     id: {{ c.id }},
@@ -16848,8 +16861,6 @@
                   {% endfor %}
                 ];
 
-                window.__calificacionesPreviasEval = calificacionesPrevias;
-
                 if (rolEval === "docente" && asignacionesEval.length > 0) {
                   for (const a of asignacionesEval) {
                     const g = (a.gradoAno || "").trim();
@@ -16860,13 +16871,7 @@
                       const okS = !norm(s) || norm(s) === "todas" || norm(m.seccion) === norm(s);
                       return okG && okS;
                     });
-                    const clave = `${g}__${s}__${asig}`;
-                    clasesEvalMap.set(clave, {
-                      gradoAno: g,
-                      seccion: s,
-                      asignatura: asig,
-                      alumnos: alumnosClase
-                    });
+                    clasesEvalMap.set(`${g}__${s}__${asig}`, { gradoAno: g, seccion: s, asignatura: asig, alumnos: alumnosClase });
                   }
                 }
 
@@ -16876,9 +16881,7 @@
                     const g = (m.gradoAno || "").trim();
                     const s = (m.seccion || "").trim();
                     const k = `${norm(g)}__${norm(s)}`;
-                    if (!grupos.has(k)) {
-                      grupos.set(k, { gradoAno: g, seccion: s, alumnos: [] });
-                    }
+                    if (!grupos.has(k)) grupos.set(k, { gradoAno: g, seccion: s, alumnos: [] });
                     grupos.get(k).alumnos.push(m);
                   }
                   const listaAsig = (Array.isArray(asignaturasBaseEval) && asignaturasBaseEval.length > 0)
@@ -16886,8 +16889,7 @@
                     : ["General"];
                   for (const [, grp] of grupos.entries()) {
                     for (const asig of listaAsig) {
-                      const clave = `${grp.gradoAno}__${grp.seccion}__${asig}`;
-                      clasesEvalMap.set(clave, {
+                      clasesEvalMap.set(`${grp.gradoAno}__${grp.seccion}__${asig}`, {
                         gradoAno: grp.gradoAno,
                         seccion: grp.seccion,
                         asignatura: asig,
@@ -16896,19 +16898,41 @@
                     }
                   }
                 }
-              } catch (errEval) {
-                console.error("Error cargando datos de evaluacion:", errEval);
+              } catch (errJinja) {
+                mostrarAvisoEval("Aviso al leer datos de plantilla: " + (errJinja && errJinja.message ? errJinja.message : String(errJinja)), true);
+              }
+
+              // Respaldo desde el DOM si no se cargaron clases desde variables
+              if (clasesEvalMap.size === 0) {
+                const seccionEval = document.getElementById("view-evaluacion");
+                if (seccionEval) {
+                  const filas = seccionEval.querySelectorAll("table tbody tr");
+                  filas.forEach((tr) => {
+                    const celdas = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent.trim()).filter(Boolean);
+                    if (celdas.length >= 2) {
+                      const g = celdas[0] || "Curso";
+                      const s = celdas[1] || "A";
+                      const asig = celdas[2] || "Calificación Diaria";
+                      const clave = `${g}__${s}__${asig}`;
+                      if (!clasesEvalMap.has(clave)) {
+                        clasesEvalMap.set(clave, { gradoAno: g, seccion: s, asignatura: asig, alumnos: [] });
+                      }
+                    }
+                  });
+                }
               }
 
               if (clasesEvalMap.size === 0) {
-                clasesEvalMap.set("general__todas__General", {
-                  gradoAno: "Curso",
+                clasesEvalMap.set("clase-general__U__Calificaciones Diarias", {
+                  gradoAno: "Clase",
                   seccion: "General",
-                  asignatura: "Evaluacion Diaria",
+                  asignatura: "Calificaciones Diarias",
                   alumnos: []
                 });
+                mostrarAvisoEval("No llegaron asignaciones ni matrículas a esta vista; se habilitó una clase base para probar el registro.", false);
               }
 
+              window.__calificacionesPreviasEval = calificacionesPrevias;
               selectorEval.innerHTML = '<option value="">-- Elegir clase --</option>';
               if (tarjetasEval) tarjetasEval.innerHTML = "";
 
@@ -16936,7 +16960,7 @@
                 const califList = Array.isArray(window.__calificacionesPreviasEval) ? window.__calificacionesPreviasEval : [];
                 if (!clave || !clasesEvalMap.has(clave)) {
                   if (theadEval) {
-                    theadEval.innerHTML = "<tr><th>Estudiante</th><th>Calificaciones Diarias (Tareas y Trabajos)</th><th>Nota del Lapso (Aparte)</th></tr>";
+                    theadEval.innerHTML = "<tr><th>Estudiante</th><th>Calificaciones Diarias</th><th>Calificación del 1er Lapso</th></tr>";
                   }
                   tbodyEval.innerHTML = '<tr><td colspan="3">Pulsa "Elegir clase" arriba para seleccionar una clase y ver la tabla de calificaciones diarias.</td></tr>';
                   return;
@@ -16951,12 +16975,12 @@
                   theadEval.innerHTML = `<tr>
                     <th>Estudiante (${info.gradoAno} "${info.seccion}")</th>
                     <th>Calificaciones Diarias · ${info.asignatura} (${lapsoActual})</th>
-                    <th>Calificacion Definitiva del Lapso (${lapsoActual})</th>
+                    <th>Calificación Definitiva del Lapso (${lapsoActual})</th>
                   </tr>`;
                 }
 
                 if (!info.alumnos || !info.alumnos.length) {
-                  tbodyEval.innerHTML = '<tr><td colspan="3">No hay alumnos matriculados en esta clase.</td></tr>';
+                  tbodyEval.innerHTML = `<tr><td colspan="3">Clase seleccionada: <strong>${info.gradoAno} "${info.seccion}" - ${info.asignatura}</strong>. No hay alumnos cargados en esta matrícula para mostrar filas.</td></tr>`;
                   return;
                 }
 
@@ -17026,6 +17050,14 @@
                 }
                 tbodyEval.innerHTML = rowsHtml;
               };
+
+              if (selectorEval.options.length > 1) {
+                selectorEval.selectedIndex = 1;
+                window.seleccionarClaseEvaluacion(selectorEval.value);
+              } else {
+                window.seleccionarClaseEvaluacion("");
+              }
+            }
 
               window.refrescarTablaEvaluacion = function() {
                 if (!selectorEval.value && selectorEval.options.length > 1) {
