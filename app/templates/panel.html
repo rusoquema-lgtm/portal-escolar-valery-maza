@@ -18687,14 +18687,35 @@ plicado eliminado
         ? (diariasEst.reduce((acc, x) => acc + Number(x.nota20 || 0), 0) / diariasEst.length).toFixed(2)
         : null;
 
+      window.toggleEditarDiariaEval = function(idCalif) {
+        const box = document.getElementById("edit-diaria-box-" + idCalif);
+        if (box) {
+          box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none";
+        }
+      };
+
       const chipsDiarias = diariasEst.length
-        ? diariasEst.map((d) =>
-            '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#eef4fb; border:1px solid #c7daf0; font-size:0.8rem; margin:2px 4px 2px 0;">' +
-              '<strong>' + Number(d.nota20).toFixed(2) + '</strong>' +
-              (d.notaDiaria ? (' · ' + d.notaDiaria) : '') +
-              (d.fecha ? (' <small>(' + d.fecha + ')</small>') : '') +
-            '</span>'
-          ).join("")
+        ? diariasEst.map((d) => {
+            const descEsc = (d.notaDiaria || "").replace(/"/g, "&quot;");
+            const fechaVal = d.fecha || fechaActual;
+            return '<div style="display:inline-block; margin:2px 6px 4px 0; vertical-align:top;">' +
+              '<span style="display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px; background:#eef4fb; border:1px solid #c7daf0; font-size:0.8rem;">' +
+                '<strong>' + Number(d.nota20).toFixed(2) + '</strong>' +
+                (d.notaDiaria ? (' · ' + d.notaDiaria) : '') +
+                (d.fecha ? (' <small>(' + d.fecha + ')</small>') : '') +
+                '<button type="button" onclick="window.toggleEditarDiariaEval(' + d.id + ')" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:6px; padding:1px 6px; font-size:0.72rem; cursor:pointer; font-weight:600;">Editar</button>' +
+              '</span>' +
+              '<div id="edit-diaria-box-' + d.id + '" style="display:none; margin-top:4px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc;">' +
+                '<form method="post" action="/calificaciones/' + d.id + '/editar" style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:0;">' +
+                  '<input type="number" name="nota_20" step="0.01" min="0" max="20" value="' + Number(d.nota20) + '" required class="inp" style="width:82px;" placeholder="0-20" />' +
+                  '<input type="text" name="nota_diaria" value="' + descEsc + '" class="inp" style="width:140px;" placeholder="Actividad/tarea..." />' +
+                  '<input type="date" name="fecha" value="' + fechaVal + '" class="inp" style="width:132px;" />' +
+                  '<button type="submit" class="btn btn-sm">Guardar</button>' +
+                  '<button type="button" onclick="window.toggleEditarDiariaEval(' + d.id + ')" class="btn btn-sm" style="background:#e2e8f0; color:#1e293b;">Cancelar</button>' +
+                '</form>' +
+              '</div>' +
+            '</div>';
+          }).join("")
         : ('<span style="color:#64748b; font-size:0.82rem;">Sin calificaciones diarias en ' + lapsoActual + '.</span>');
 
       const n1 = (reg1er && reg1er.nota20 != null) ? ('<strong>' + Number(reg1er.nota20).toFixed(2) + '</strong>') : 'Pendiente';

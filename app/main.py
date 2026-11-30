@@ -9391,103 +9391,21 @@ def rechazar_matricula_solicitada(
 
 
 
-def eliminar_foto_galeria(nombre_archivo: str, request: Request):
-
-
-
-
-
-
-    usuario_id = request.session.get("usuario_id")
-
-
-
-
-
-
-    rol = (request.session.get("rol") or "").lower()
-
-
-
-
-
-
-    if not usuario_id or rol not in ("director", "coordinador", "admin", "administrador", "directivo"):
-
-
-
-
-
-
-        raise HTTPException(status_code=403, detail="Acceso denegado")
-
-
-
-
-
-
-    carpeta = Path("app/static/galería").resolve()
-
-
-
-
-
-
-    archivo_seguro = Path(nombre_archivo).name
-
-
-
-
-
-
-    destino = (carpeta / archivo_seguro).resolve()
-
-
-
-
-
-
-    if destino.parent != carpeta or not destino.exists() or not destino.is_file():
-
-
-
-
-
-
-        raise HTTPException(status_code=404, detail="Imagen no encontrada")
-
-
-
-
-
-
-    destino.unlink()
-
-
-
-
-
-
-    return {"ok": True, "eliminado": archivo_seguro}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+def eliminar_foto_galeria(nombre_archivo: str, request: Request,
+    nota_diaria: str = Form(""),
+):
+    if nota_20 < 0 or nota_20 > 20:
+        raise HTTPException(status_code=400, detail="Nota fuera de rango (0 a 20)")
+    reg = db.query(Calificacion).filter(Calificacion.id == calificacion_id).first()
+    if not reg:
+        raise HTTPException(status_code=404, detail="Calificación no encontrada")
+    reg.nota_20 = nota_20
+    if (fecha or "").strip() and hasattr(reg, "fecha"):
+        reg.fecha = fecha.strip()
+    if hasattr(reg, "nota_diaria"):
+        reg.nota_diaria = (nota_diaria or "").strip() or None
+    db.commit()
+    return RedirectResponse(url="/panel", status_code=303)
 
 @app.get("/api/public/galería")
 
