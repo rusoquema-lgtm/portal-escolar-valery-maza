@@ -6607,13 +6607,13 @@
 
 
 
+
 <style>
-/* LAYOUT_MENU_IZQ_CONTENIDO_DER */
+/* MENU_IZQ_CONTENIDO_DER_FINAL */
 .section-view {
   order: 2 !important;
   flex: 1 1 auto !important;
   min-width: 0 !important;
-  width: auto !important;
   margin-top: 0 !important;
 }
 .section-view.active {
@@ -43115,41 +43115,46 @@ plicado eliminado
 
 
 
-<script>
-/* LAYOUT_MENU_IZQ_CONTENIDO_DER */
-(function() {
-  function fijarMenuIzquierda() {
-    const itemMenu = document.querySelector(".menu-item");
-    if (!itemMenu) return;
 
-    let sidebar = itemMenu.parentElement;
-    while (sidebar && sidebar !== document.body) {
-      if (sidebar.querySelectorAll(".menu-item").length >= 4 && sidebar.parentElement) break;
-      sidebar = sidebar.parentElement;
+<script>
+/* MENU_IZQ_CONTENIDO_DER_FINAL */
+(function() {
+  function aplicarDisenoIzquierdaDerecha() {
+    const grp = document.getElementById("grp-alumnado") || document.querySelector(".menu-item");
+    if (!grp) return;
+
+    // Subir hasta el contenedor del menú lateral (el ancestro que contiene a .menu-item y NO contiene .section-view, o justo antes de compartir padre con .section-view)
+    let sidebar = grp;
+    while (sidebar && sidebar !== document.body && sidebar.parentElement) {
+      const p = sidebar.parentElement;
+      if (p.querySelector(".section-view")) break;
+      sidebar = p;
     }
 
-    const secActiva = document.querySelector(".section-view.active") ||
-                     document.getElementById("view-avisos") ||
-                     document.getElementById("view-partes") ||
-                     document.getElementById("view-horario") ||
-                     document.getElementById("view-matricula_form");
-
-    const wrap = (secActiva && secActiva.parentElement) || (sidebar && sidebar.parentElement);
-    if (wrap && wrap !== document.body) {
-      wrap.style.setProperty("display", "flex", "important");
-      wrap.style.setProperty("flex-direction", "row", "important");
-      wrap.style.setProperty("align-items", "flex-start", "important");
-      wrap.style.setProperty("justify-content", "flex-start", "important");
-      wrap.style.setProperty("width", "100%", "important");
+    const fila = sidebar ? sidebar.parentElement : null;
+    if (fila && fila !== document.body) {
+      fila.style.setProperty("display", "flex", "important");
+      fila.style.setProperty("flex-direction", "row", "important");
+      fila.style.setProperty("align-items", "flex-start", "important");
+      fila.style.setProperty("justify-content", "flex-start", "important");
+      fila.style.setProperty("width", "100%", "important");
     }
 
     if (sidebar) {
-      sidebar.style.setProperty("order", "1", "important");
+      sidebar.style.setProperty("order", "-1", "important");
       sidebar.style.setProperty("flex", "0 0 250px", "important");
       sidebar.style.setProperty("width", "250px", "important");
       sidebar.style.setProperty("min-width", "220px", "important");
       sidebar.style.setProperty("max-width", "280px", "important");
+      sidebar.style.setProperty("margin-left", "0", "important");
+      sidebar.style.setProperty("margin-right", "0", "important");
     }
+
+    const secActiva = document.querySelector(".section-view.active") ||
+                     document.getElementById("view-partes") ||
+                     document.getElementById("view-avisos") ||
+                     document.getElementById("view-horario") ||
+                     document.getElementById("view-matricula_form");
 
     document.querySelectorAll(".section-view").forEach(function(sec) {
       sec.style.setProperty("order", "2", "important");
@@ -43168,15 +43173,15 @@ plicado eliminado
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", fijarMenuIzquierda);
+    document.addEventListener("DOMContentLoaded", aplicarDisenoIzquierdaDerecha);
   } else {
-    fijarMenuIzquierda();
+    aplicarDisenoIzquierdaDerecha();
   }
   document.addEventListener("click", function() {
-    setTimeout(fijarMenuIzquierda, 50);
+    setTimeout(aplicarDisenoIzquierdaDerecha, 50);
   });
-  window.addEventListener("resize", fijarMenuIzquierda);
-  setTimeout(fijarMenuIzquierda, 150);
+  window.addEventListener("resize", aplicarDisenoIzquierdaDerecha);
+  setTimeout(aplicarDisenoIzquierdaDerecha, 150);
 })();
 </script>
 </body>
