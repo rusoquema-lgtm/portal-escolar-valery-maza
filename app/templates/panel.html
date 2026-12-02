@@ -13553,6 +13553,46 @@
 
 
           <div class="box-body">
+            <div style="margin-bottom:14px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc;">
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+                <div>
+                  <strong>Importación masiva desde Excel (.xlsx)</strong>
+                  <div style="font-size:0.8rem; color:#475569;">
+                    Detecta M/F por nombre (editable antes de guardar), asigna el representante como madre/padre y crea usuario y clave = C.I. del representante en Zona Padres.
+                  </div>
+                </div>
+                <div>
+                  <button type="button" id="btn-importar-excel-matricula" class="btn btn-sm" style="background:#0f3d68; color:#fff;">Importar Excel</button>
+                  <input type="file" id="input-archivo-excel-matricula" accept=".xlsx" style="display:none;" />
+                </div>
+              </div>
+              <div id="preview-import-excel-box" style="display:none; margin-top:12px;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
+                  <label class="lbl" style="margin:0;">Grado/Año:</label>
+                  <input type="text" id="imp-excel-grado" class="inp" style="width:130px;" placeholder="Ej. 1er Año" />
+                  <label class="lbl" style="margin:0;">Sección:</label>
+                  <input type="text" id="imp-excel-seccion" class="inp" style="width:90px;" placeholder="Ej. A" />
+                  <button type="button" id="btn-confirmar-import-excel" class="btn btn-sm" style="background:#15803d; color:#fff;">Confirmar y guardar matrícula + Zona Padres</button>
+                  <button type="button" id="btn-cancelar-import-excel" class="btn btn-sm" style="background:#e2e8f0; color:#1e293b;">Cancelar</button>
+                </div>
+                <div id="estado-import-excel" style="font-size:0.82rem; margin-bottom:8px; color:#0f172a;"></div>
+                <div class="tbl-wrap" style="max-height:340px; overflow:auto;">
+                  <table class="tbl">
+                    <thead>
+                      <tr>
+                        <th>Alumno</th>
+                        <th>C.I. / Escolar</th>
+                        <th>Sexo (M/F)</th>
+                        <th>Representante / Padre-Madre</th>
+                        <th>Usuario y Clave (C.I. Rep.)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbody-preview-import-excel"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
 
 
 
@@ -43049,4 +43089,157 @@ plicado eliminado
 
 
 
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(function() {
+  const btnImp = document.getElementById("btn-importar-excel-matricula");
+  const fileInp = document.getElementById("input-archivo-excel-matricula");
+  const boxPrev = document.getElementById("preview-import-excel-box");
+  const tbodyPrev = document.getElementById("tbody-preview-import-excel");
+  const estadoBox = document.getElementById("estado-import-excel");
+  const btnConfirmar = document.getElementById("btn-confirmar-import-excel");
+  const btnCancelar = document.getElementById("btn-cancelar-import-excel");
+  const gradoImp = document.getElementById("imp-excel-grado");
+  const seccionImp = document.getElementById("imp-excel-seccion");
+
+  if (!btnImp || !fileInp || !boxPrev || !tbodyPrev) return;
+
+  let filasPreview = [];
+
+  function detectarSexoFront(nombre) {
+    const partes = (nombre || "").toUpperCase().replace(/[.,()\[\]]/g, " ").split(/\s+/).filter(Boolean);
+    const fem = new Set(["VALERIA","YORGELIS","FABIOLA","JHOLISMAR","JARYELIS","ZUJIANGELI","GABRIELA","BRANYELIS","FRANDIELYS","JARIANNYS","ALEJANDRA","GLADISMAR","ESMARALDA","MARIA","ANA","ROSA","CARMEN","LUISA","ELENA","SOFIA","DANIELA","ANDREA","CAROLINA","NAZARETH","YULIMAR","FRANCELY","YORDELYS"]);
+    const masc = new Set(["JOSE","ROAMIR","JOSUE","JOSMAR","FABIAN","SANTIAGO","GEREMICK","ALBERTO","JESUS","JEMERY","LUIS","CARLOS","MIGUEL","JUAN","DAVID","ANGEL","DANIEL","GABRIEL","DIEGO","ANDRES","ALEJANDRO","RAFAEL"]);
+    for (const t of partes.slice(0, 2)) {
+      if (fem.has(t)) return "F";
+      if (masc.has(t)) return "M";
+    }
+    if (partes.length > 0) {
+      if (partes[0].endsWith("A")) return "F";
+      if (partes[0].endsWith("O")) return "M";
+    }
+    return "M";
+  }
+
+  function limpiarCiFront(v) {
+    const s = String(v == null ? "" : v).replace(/\.0$/, "").trim();
+    const d = s.replace(/[^0-9]/g, "");
+    return d || s;
+  }
+
+  function renderPreview() {
+    tbodyPrev.innerHTML = filasPreview.map((r, i) => `
+      <tr>
+        <td>${r.nombre_alumno}</td>
+        <td>${r.cedula_escolar || "-"}</td>
+        <td>
+          <select data-idx="${i}" class="inp sel-sexo-import" style="width:74px;">
+            <option value="M" ${r.sexo === "M" ? "selected" : ""}>M</option>
+            <option value="F" ${r.sexo === "F" ? "selected" : ""}>F</option>
+          </select>
+        </td>
+        <td>${r.representante_nombre || "-"}</td>
+        <td><strong>${r.representante_ci || "-"}</strong></td>
+      </tr>
+    `).join("");
+
+    tbodyPrev.querySelectorAll(".sel-sexo-import").forEach((sel) => {
+      sel.addEventListener("change", (ev) => {
+        const idxRow = Number(ev.target.getAttribute("data-idx"));
+        if (filasPreview[idxRow]) {
+          filasPreview[idxRow].sexo = ev.target.value;
+        }
+      });
+    });
+  }
+
+  btnImp.addEventListener("click", () => fileInp.click());
+  btnCancelar.addEventListener("click", () => {
+    boxPrev.style.display = "none";
+    filasPreview = [];
+    fileInp.value = "";
+  });
+
+  fileInp.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || typeof XLSX === "undefined") {
+      estadoBox.textContent = "No se pudo leer el archivo .xlsx (verifica conexión para cargar la librería o el archivo).";
+      boxPrev.style.display = "block";
+      return;
+    }
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    const hoja = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: "" });
+
+    const formMatricula = document.querySelector('#view-matricula_form form[action="/estudiantes/inscribir-matricula"]');
+    if (formMatricula) {
+      const gInp = formMatricula.querySelector('input[name="grado_ano"]');
+      const sInp = formMatricula.querySelector('input[name="seccion"]');
+      if (gradoImp && gInp && !gradoImp.value) gradoImp.value = gInp.value || "1er Año";
+      if (seccionImp && sInp && !seccionImp.value) seccionImp.value = sInp.value || "A";
+    }
+
+    filasPreview = [];
+    for (const r of rows) {
+      const col0 = String(r[0] || "").trim();
+      const col1 = limpiarCiFront(r[1]);
+      const col6 = String(r[6] || "").trim();
+      const col7 = limpiarCiFront(r[7]);
+      const col8 = String(r[8] || "").trim();
+      const col9 = String(r[9] || "").trim();
+      const col12 = String(r[12] || "").trim();
+
+      // Omitir encabezados o filas vacías
+      if (!col0 || col0.toUpperCase().includes("NOMBRES Y APELLIDOS") || col0.toUpperCase() === "NAN") continue;
+      if (!col1 && !col7 && col0.length < 4) continue;
+
+      filasPreview.push({
+        nombre_alumno: col0,
+        cedula_escolar: col1,
+        sexo: detectarSexoFront(col0),
+        representante_nombre: col6,
+        representante_ci: col7,
+        telefono: col8,
+        correo: col9,
+        direccion: col12
+      });
+    }
+
+    estadoBox.textContent = `Se detectaron ${filasPreview.length} alumnos. Revisa o edita M/F y pulsa Confirmar.`;
+    boxPrev.style.display = "block";
+    renderPreview();
+  });
+
+  btnConfirmar.addEventListener("click", async () => {
+    const formMatricula = document.querySelector('#view-matricula_form form[action="/estudiantes/inscribir-matricula"]');
+    const anoInp = formMatricula ? formMatricula.querySelector('input[name="ano_escolar_id"]') : null;
+    const anoId = anoInp ? Number(anoInp.value) : null;
+    const gradoVal = (gradoImp && gradoImp.value.trim()) || "1er Año";
+    const seccionVal = (seccionImp && seccionImp.value.trim()) || "A";
+
+    estadoBox.textContent = "Importando alumnos y creando accesos de representantes...";
+    const resp = await fetch("/estudiantes/importar-excel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ano_escolar_id: anoId,
+        grado_ano: gradoVal,
+        seccion: seccionVal,
+        filas: filasPreview
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      estadoBox.textContent = "Error: " + (data.detail || "No se pudo importar el Excel.");
+      return;
+    }
+    estadoBox.textContent = `Listo: ${data.matriculas_creadas || 0} matrículas creadas, ${data.usuarios_representante_creados || 0} usuarios de representante creados (usuario y clave = C.I.).`;
+    setTimeout(() => window.location.reload(), 1200);
+  });
+})();
+</script>
 

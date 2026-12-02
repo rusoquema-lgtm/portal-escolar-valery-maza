@@ -9799,3 +9799,179 @@ async def subir_foto_galeria(
 
 
 
+
+
+from fastapi import Body
+import re as _re
+
+def _detectar_sexo_nombre(nombre_completo: str) -> str:
+    partes = [x.strip(".,()[]{}") for x in (nombre_completo or "").upper().split() if x.strip(".,()[]{}")]
+    fem = {
+        "VALERIA", "YORGELIS", "FABIOLA", "JHOLISMAR", "JARYELIS", "ZUJIANGELI",
+        "GABRIELA", "BRANYELIS", "FRANDIELYS", "JARIANNYS", "ALEJANDRA", "GLADISMAR",
+        "ESMARALDA", "MARIA", "ANA", "ROSA", "CARMEN", "LUISA", "ELENA", "SOFIA",
+        "DANIELA", "ANDREA", "CAROLINA", "NAZARETH", "YULIMAR", "FRANCELY", "YORDELYS"
+    }
+    masc = {
+        "JOSE", "ROAMIR", "JOSUE", "JOSMAR", "FABIAN", "SANTIAGO", "GEREMICK",
+        "ALBERTO", "JESUS", "JEMERY", "LUIS", "CARLOS", "MIGUEL", "JUAN", "DAVID",
+        "ANGEL", "DANIEL", "GABRIEL", "DIEGO", "ANDRES", "ALEJANDRO", "RAFAEL"
+    }
+    for tok in partes[:2]:
+        if tok in fem:
+            return "F"
+        if tok in masc:
+            return "M"
+    if partes:
+        if partes[0].endswith("A") and partes[0] not in {"JOSHUA"}:
+            return "F"
+        if partes[0].endswith("O"):
+            return "M"
+    return "M"
+
+def _limpiar_ci(valor) -> str:
+    s = _re.sub(r"\.0$", "", str(valor or "").strip())
+    digitos = _re.sub(r"[^0-9]", "", s)
+    return digitos or s.strip()
+
+@app.post("/estudiantes/importar-excel")
+def importar_estudiantes_excel(
+    payload: dict = Body(...),
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(exigir_roles("director", "coordinador")),
+):
+    ano_escolar_id = payload.get("ano_escolar_id")
+    grado_ano = (payload.get("grado_ano") or "").strip()
+    seccion = (payload.get("seccion") or "").strip()
+    filas = payload.get("filas") or []
+
+    if not ano_escolar_id or not grado_ano or not seccion:
+        raise HTTPException(status_code=400, detail="Indica año escolar, grado/año y sección antes de importar.")
+    if not isinstance(filas, list) or len(filas) == 0:
+        raise HTTPException(status_code=400, detail="No hay filas válidas para importar.")
+
+    creados_est = 0
+    matriculados = 0
+    usuarios_rep_creados = 0
+    omitidos = []
+
+    for idx, f in enumerate(filas, start=1):
+        nombre_alum = " ".join((f.get("nombre_alumno") or "").strip().split())
+        if not nombre_alum:
+            omitidos.append(f"Fila {idx}: sin nombre de alumno")
+            continue
+
+        ci_esc = _limpiar_ci(f.get("cedula_escolar"))
+        if not ci_esc:
+            ci_esc = f"SINCI-{ano_escolar_id}-{grado_ano}-{seccion}-{idx}".replace(" ", "")
+
+        sexo_val = (f.get("sexo") or "").strip().upper()
+        if sexo_val not in {"M", "F"}:
+            sexo_val = _detectar_sexo_nombre(nombre_alum)
+
+        rep_nombre = " ".join((f.get("representante_nombre") or "").strip().split())
+        if not rep_nombre:
+            rep_nombre = "Representante por asignar"
+
+        ci_rep = _limpiar_ci(f.get("representante_ci"))
+        if not ci_rep:
+            ci_rep = f"REP{ci_esc}"
+
+        telefono = " ".join((f.get("telefono") or "").strip().split()) or None
+        correo = (f.get("correo") or "").strip() or None
+        direccion = " ".join((f.get("direccion") or "").strip().split()) or None
+
+        # Separar nombres y apellidos de forma práctica si viene en una sola columna
+        partes_nom = nombre_alum.split()
+        if len(partes_nom) >= 4:
+            nombres_est = " ".join(partes_nom[:2])
+            apellidos_est = " ".join(partes_nom[2:])
+        elif len(partes_nom) >= 2:
+            nombres_est = " ".join(partes_nom[: len(partes_nom) // 2])
+            apellidos_est = " ".join(partes_nom[len(partes_nom) // 2 :])
+        else:
+            nombres_est = nombre_alum
+            apellidos_est = "-"
+
+        # Crear o reutilizar usuario EXCLUSIVAMENTE para el representante (usuario = CI, clave = CI)
+        rep_user = db.query(Usuario).filter(Usuario.cedula == ci_rep).first()
+        if not rep_user:
+            rep_user = Usuario(
+                cedula=ci_rep,
+                nombre_completo=rep_nombre,
+                password_hash=hash_password(ci_rep),
+                rol="representante",
+                activo=True,
+            )
+            db.add(rep_user)
+            db.flush()
+            usuarios_rep_creados += 1
+        else:
+            if rep_nombre and not rep_user.nombre_completo:
+                rep_user.nombre_completo = rep_nombre
+
+        # Nombre de madre/padre igual al del representante
+        nombre_padre_madre = rep_nombre
+
+        est = db.query(Estudiante).filter(Estudiante.cedula_escolar == ci_esc).first()
+        if not est:
+            est = Estudiante(
+                cedula_escolar=ci_esc,
+                nombres=nombres_est,
+                apellidos=apellidos_est,
+                sexo=sexo_val,
+                nombre_madre_padre=nombre_padre_madre,
+                representante_legal=rep_nombre,
+                numero_contacto=telefono,
+                correo_personal=correo,
+                direccion=direccion,
+                representante_id=rep_user.id,
+            )
+            db.add(est)
+            db.flush()
+            creados_est += 1
+        else:
+            est.nombres = nombres_est
+            est.apellidos = apellidos_est
+            est.sexo = sexo_val
+            est.nombre_madre_padre = nombre_padre_madre
+            est.representante_legal = rep_nombre
+            if telefono:
+                est.numero_contacto = telefono
+            if correo:
+                est.correo_personal = correo
+            if direccion:
+                est.direccion = direccion
+            est.representante_id = rep_user.id
+
+        mat_existe = (
+            db.query(MatriculaAnual)
+            .filter(
+                MatriculaAnual.estudiante_id == est.id,
+                MatriculaAnual.ano_escolar_id == int(ano_escolar_id),
+            )
+            .first()
+        )
+        if not mat_existe:
+            db.add(
+                MatriculaAnual(
+                    estudiante_id=est.id,
+                    ano_escolar_id=int(ano_escolar_id),
+                    grado_ano=grado_ano,
+                    seccion=seccion,
+                    estatus_cierre="en_curso",
+                )
+            )
+            matriculados += 1
+        else:
+            mat_existe.grado_ano = grado_ano
+            mat_existe.seccion = seccion
+
+    db.commit()
+    return {
+        "ok": True,
+        "estudiantes_creados_o_actualizados": creados_est,
+        "matriculas_creadas": matriculados,
+        "usuarios_representante_creados": usuarios_rep_creados,
+        "omitidos": omitidos,
+    }
