@@ -41590,7 +41590,10 @@ plicado eliminado
 
 
 
-      document.querySelectorAll('.section-view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.section-view').forEach(v => {
+        v.classList.remove('active');
+        v.style.setProperty('display', 'none', 'important');
+      });
 
 
 
@@ -41626,7 +41629,10 @@ plicado eliminado
 
 
 
-      if (target) target.classList.add('active');
+      if (target) {
+        target.classList.add('active');
+        target.style.setProperty('display', 'block', 'important');
+      }
 
 
 
