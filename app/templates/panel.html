@@ -42982,6 +42982,114 @@ plicado eliminado
 
 
 
+
+<script>
+/* MENU_COORDINADOR_RESTRINGIDO */
+(function() {
+  const rolActual = {{ (usuario.rol or "") | tojson }};
+  if (String(rolActual).toLowerCase() === "coordinador") {
+    const permitidas = new Set(["matricula_form", "horario", "partes", "avisos"]);
+    const mapaId = {
+      "matricula_form": "view-matricula_form",
+      "horario": "view-horario",
+      "partes": "view-partes",
+      "avisos": "view-avisos"
+    };
+
+    document.querySelectorAll(".menu-item, button.menu-item, a.menu-item").forEach(function(btn) {
+      const oc = btn.getAttribute("onclick") || "";
+      const m = oc.match(/verSeccion\(['"]([^'"]+)['"]/);
+      if (m) {
+        const sec = m[1];
+        if (!permitidas.has(sec)) {
+          btn.style.setProperty("display", "none", "important");
+        } else {
+          btn.style.setProperty("display", "", "important");
+        }
+      }
+    });
+
+    document.querySelectorAll(".section-view").forEach(function(secEl) {
+      const id = secEl.id || "";
+      const allowedIds = new Set(Object.values(mapaId));
+      if (!allowedIds.has(id)) {
+        secEl.classList.remove("active");
+        secEl.style.setProperty("display", "none", "important");
+      }
+    });
+
+    if (typeof window.verSeccion === "function") {
+      const origVerSeccion = window.verSeccion;
+      window.verSeccion = function(nombre, btn) {
+        if (!permitidas.has(nombre)) {
+          return false;
+        }
+        return origVerSeccion.call(this, nombre, btn);
+      };
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+      const primerBtn = document.querySelector(".menu-item[onclick*="'partes'"]") ||
+                        document.querySelector(".menu-item[onclick*="'matricula_form'"]");
+      if (typeof window.verSeccion === "function") {
+        window.verSeccion("partes", primerBtn);
+      }
+    });
+  }
+})();
+</script>
+
+
+<script>
+/* ORDEN_ARRIBA_COORDINADOR */
+(function() {
+  const rol = ({{ (usuario.rol or "") | tojson }} || "").toString().toLowerCase();
+  if (rol !== "coordinador") return;
+
+  function reordenarArriba() {
+    const orden = ["matricula_form", "horario", "partes", "avisos"];
+    const permitidas = new Set(orden);
+    const items = Array.from(document.querySelectorAll(".menu-item, button.menu-item, a.menu-item"));
+    const mapa = {};
+    let padre = null;
+
+    items.forEach(function(el) {
+      const oc = el.getAttribute("onclick") || "";
+      const m = oc.match(/verSeccion\(['"]([^'"]+)['"]/);
+      if (!m) return;
+      const sec = m[1];
+      if (!permitidas.has(sec)) {
+        el.style.setProperty("display", "none", "important");
+      } else {
+        el.style.setProperty("display", "flex", "important");
+        el.style.setProperty("order", "0", "important");
+        if (!padre && el.parentElement) padre = el.parentElement;
+        if (!mapa[sec]) mapa[sec] = el;
+      }
+    });
+
+    if (padre) {
+      padre.style.setProperty("display", "flex", "important");
+      padre.style.setProperty("flex-direction", "column", "important");
+      padre.style.setProperty("justify-content", "flex-start", "important");
+      for (let i = orden.length - 1; i >= 0; i--) {
+        const btn = mapa[orden[i]];
+        if (btn && btn.parentElement === padre) {
+          padre.insertBefore(btn, padre.firstChild);
+        }
+      }
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", reordenarArriba);
+  } else {
+    reordenarArriba();
+  }
+  setTimeout(reordenarArriba, 120);
+})();
+</script>
+
 </body>
 
 
