@@ -5238,89 +5238,30 @@ def eliminar_usuario(
 
 
 @app.post("/anos/crear")
-
-
-
-
-
-
 def crear_ano_escolar(
-
-
-
-
-
-
     nombre: str = Form(...),
-
-
-
-
-
-
     activar: bool = Form(True),
-
-
-
-
-
-
     db: Session = Depends(get_db),
-
-
-
-
-
-
     _: Usuario = Depends(exigir_roles("director")),
-
-
-
-
-
-
 ):
+    limpio = (nombre or "").strip()
+    if not limpio:
+        return RedirectResponse(url="/panel", status_code=303)
 
-
-
-
-
+    existente = db.query(AnoEscolar).filter(AnoEscolar.nombre == limpio).first()
+    if existente:
+        if activar:
+            for a in db.query(AnoEscolar).all():
+                a.activo = (a.id == existente.id)
+        db.commit()
+        return RedirectResponse(url="/panel", status_code=303)
 
     if activar:
-
-
-
-
-
-
         for a in db.query(AnoEscolar).all():
-
-
-
-
-
-
             a.activo = False
 
-
-
-
-
-
-    db.add(AnoEscolar(nombre=nombre.strip(), activo=activar, cerrado=False))
-
-
-
-
-
-
+    db.add(AnoEscolar(nombre=limpio, activo=activar, cerrado=False))
     db.commit()
-
-
-
-
-
-
     return RedirectResponse(url="/panel", status_code=303)
 
 
