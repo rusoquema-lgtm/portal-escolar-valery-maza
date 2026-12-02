@@ -2770,7 +2770,7 @@
 
 
 
-    .section-view.active { display: block; }
+    .section-view.active { display: block !important; }
 
 
 
@@ -43206,7 +43206,7 @@ plicado eliminado
 
   btnImp.addEventListener("click", () => fileInp.click());
   btnCancelar.addEventListener("click", () => {
-    boxPrev.style.display = "none";
+    boxPrev.style.setProperty("display", "none", "important");
     filasPreview = [];
     fileInp.value = "";
   });
