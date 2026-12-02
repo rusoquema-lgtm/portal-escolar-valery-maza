@@ -43152,6 +43152,66 @@ plicado eliminado
 })();
 </script>
 
+
+<script>
+/* MENU_IZQUIERDA_CONTENIDO_DERECHA */
+(function() {
+  function colocarIzquierdaDerecha() {
+    const secActiva = document.querySelector(".section-view.active") ||
+                     document.querySelector(".section-view[style*='display: block']") ||
+                     document.querySelector(".section-view[style*='display:block']");
+    const itemMenu = document.querySelector(".menu-item");
+    if (!itemMenu) return;
+
+    // Buscar el contenedor del menú lateral (el ancestro más cercano con varios .menu-item o alto vertical)
+    let sidebar = itemMenu.parentElement;
+    while (sidebar && sidebar !== document.body) {
+      const countItems = sidebar.querySelectorAll(".menu-item").length;
+      if (countItems >= 4 && sidebar.parentElement) break;
+      sidebar = sidebar.parentElement;
+    }
+
+    const wrap = (secActiva && secActiva.parentElement) || (sidebar && sidebar.parentElement);
+    if (wrap && wrap !== document.body) {
+      wrap.style.setProperty("display", "flex", "important");
+      wrap.style.setProperty("flex-direction", "row", "important");
+      wrap.style.setProperty("align-items", "flex-start", "important");
+      wrap.style.setProperty("width", "100%", "important");
+    }
+
+    if (sidebar) {
+      sidebar.style.setProperty("flex", "0 0 250px", "important");
+      sidebar.style.setProperty("width", "250px", "important");
+      sidebar.style.setProperty("min-width", "220px", "important");
+      sidebar.style.setProperty("max-width", "280px", "important");
+    }
+
+    document.querySelectorAll(".section-view").forEach(function(sec) {
+      if (sec === secActiva || sec.classList.contains("active")) {
+        sec.style.setProperty("display", "block", "important");
+        sec.style.setProperty("flex", "1 1 0", "important");
+        sec.style.setProperty("min-width", "0", "important");
+        sec.style.setProperty("width", "auto", "important");
+        sec.style.setProperty("margin-top", "0", "important");
+      } else {
+        sec.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", colocarIzquierdaDerecha);
+  } else {
+    colocarIzquierdaDerecha();
+  }
+  document.addEventListener("click", function() {
+    setTimeout(colocarIzquierdaDerecha, 50);
+  });
+  window.addEventListener("resize", colocarIzquierdaDerecha);
+  setTimeout(colocarIzquierdaDerecha, 150);
+})();
+</script>
+
 </body>
 
 
