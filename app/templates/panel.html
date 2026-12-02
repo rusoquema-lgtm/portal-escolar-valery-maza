@@ -18577,7 +18577,7 @@ plicado eliminado
       {% endfor %}
     ];
 
-    if (rolEval === "docente" && asignacionesEval.length > 0) {
+    if (["docente", "coordinador", "director"].includes(rolEval) && asignacionesEval.length > 0) {
       for (const a of asignacionesEval) {
         const g = (a.gradoAno || "").trim();
         const s = (a.seccion || "").trim();
@@ -18670,7 +18670,7 @@ plicado eliminado
 
     return '<div style="margin-bottom:8px; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc;">' +
       '<div style="font-size:0.74rem; font-weight:600; color:#0f172a; margin-bottom:4px;">' + lapsoEtiqueta + '</div>' +
-      '<form method="post" action="' + actionUrl + '" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
+      (esSoloLecturaDirCoord ? '<div style="display:none;">' : '') + '<form method="post" action="' + actionUrl + '" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
         '<input type="hidden" name="matricula_id" value="' + al.matriculaId + '" />' +
         '<input type="hidden" name="asignatura" value="' + info.asignatura + '" />' +
         '<input type="hidden" name="lapso" value="' + lapsoEtiqueta + '" />' +
@@ -18678,7 +18678,7 @@ plicado eliminado
         '<input type="hidden" name="tipo_calificacion" value="definitiva_lapso" />' +
         '<input type="number" name="nota_20" step="0.01" min="0" max="20" value="' + valActual + '" required class="inp" style="width:88px;" placeholder="0-20" />' +
         '<button type="submit" class="btn btn-sm">' + textoBtn + '</button>' +
-      '</form>' +
+      '</form>' + (esSoloLecturaDirCoord ? '</div>' : '') +
       '<div style="margin-top:3px; font-size:0.76rem; color:#334155;">' + estadoHtml + '</div>' +
     '</div>';
   }
@@ -18743,7 +18743,7 @@ plicado eliminado
                 '<strong>' + Number(d.nota20).toFixed(2) + '</strong>' +
                 (d.notaDiaria ? (' · ' + d.notaDiaria) : '') +
                 (d.fecha ? (' <small>(' + d.fecha + ')</small>') : '') +
-                '<button type="button" onclick="window.toggleEditarDiariaEval(' + d.id + ')" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:6px; padding:1px 6px; font-size:0.72rem; cursor:pointer; font-weight:600;">Editar</button>' +
+                (esSoloLecturaDirCoord ? '' : '<button type="button" onclick="window.toggleEditarDiariaEval(' + d.id + ')" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:6px; padding:1px 6px; font-size:0.72rem; cursor:pointer; font-weight:600;">Editar</button>') +
               '</span>' +
               '<div id="edit-diaria-box-' + d.id + '" style="display:none; margin-top:4px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc;">' +
                 '<form method="post" action="/calificaciones/' + d.id + '/editar" style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:0;">' +
@@ -18775,7 +18775,7 @@ plicado eliminado
           '</td>' +
           '<td>' +
             '<div style="margin-bottom:6px;">' + chipsDiarias + '</div>' +
-            '<form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
+            (esSoloLecturaDirCoord ? '<div style="display:none;">' : '') + '<form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
               '<input type="hidden" name="matricula_id" value="' + al.matriculaId + '" />' +
               '<input type="hidden" name="asignatura" value="' + info.asignatura + '" />' +
               '<input type="hidden" name="lapso" value="' + lapsoActual + '" />' +
@@ -18784,7 +18784,7 @@ plicado eliminado
               '<input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:92px;" placeholder="Nota (0-20)" />' +
               '<input type="text" name="nota_diaria" class="inp" style="min-width:150px; flex:1;" placeholder="Tarea o actividad diaria..." />' +
               '<button type="submit" class="btn btn-sm">+ Nota diaria</button>' +
-            '</form>' +
+            '</form>' + (esSoloLecturaDirCoord ? '</div>' : '') +
           '</td>' +
           '<td>' +
             renderFormLapso(al, info, fechaActual, "1er Momento", "1er Lapso", reg1er) +
@@ -23819,7 +23819,7 @@ plicado eliminado
 
 
 
-                <button type="button" class="btn btn-sm" onclick="marcarTodosClase('Inasistente')">Todos Inasistente</button>
+                {% if usuario.rol not in ["director", "coordinador"] %}<button type="button" class="btn btn-sm" onclick="marcarTodosClase('Inasistente')">Todos Inasistente</button>{% endif %}
 
 
 
@@ -23837,7 +23837,7 @@ plicado eliminado
 
 
 
-                <button type="button" class="btn btn-sm" onclick="marcarTodosClase('Retardo')">Todos Retardo</button>
+                {% if usuario.rol not in ["director", "coordinador"] %}<button type="button" class="btn btn-sm" onclick="marcarTodosClase('Retardo')">Todos Retardo</button>{% endif %}
 
 
 
@@ -24647,7 +24647,7 @@ plicado eliminado
 
 
 
-                    <form method="post" action="/asistencias/{{ a.id }}/editar" style="display:flex; gap:6px; align-items:center; margin:0;">
+                    {% if usuario.rol not in ["director", "coordinador"] %}<form method="post" action="/asistencias/{{ a.id }}/editar" style="display:flex; gap:6px; align-items:center; margin:0;">
 
 
 
@@ -24792,7 +24792,7 @@ plicado eliminado
 
 
 
-                    </form>
+                    </form>{% endif %}
 
 
 
@@ -25134,7 +25134,7 @@ plicado eliminado
 
 
 
-                      <form method="post" action="/asistencias/{{ a.id }}/justificar" style="display:flex; gap:6px; align-items:center; margin:0;">
+                      {% if usuario.rol not in ["director", "coordinador"] %}<form method="post" action="/asistencias/{{ a.id }}/justificar" style="display:flex; gap:6px; align-items:center; margin:0;">
 
 
 
@@ -25188,7 +25188,7 @@ plicado eliminado
 
 
 
-                      </form>
+                      </form>{% endif %}
 
 
 
@@ -26053,6 +26053,7 @@ plicado eliminado
 
 
             const rolUsuario = {{ (usuario.rol or "") | tojson }};
+            const esSoloLecturaDirCoord = ["director", "coordinador"].includes(rolUsuario);
 
 
 
@@ -26880,7 +26881,51 @@ plicado eliminado
 
 
 
-            } else {
+            
+} else if (rolUsuario === "coordinador" || rolUsuario === "director") {
+  const normClave = (g, s) => `${(g || "").trim().toLowerCase()} | ${(s || "").trim().toLowerCase()}`;
+  const mapPorNorm = new Map();
+  for (const asig of asignacionesClase) {
+    const g = (asig.gradoAno || "").trim();
+    const s = (asig.seccion || "").trim();
+    const clave = `${g} | ${s}`;
+    const nk = normClave(g, s);
+    if (!clasesMap.has(clave)) {
+      clasesMap.set(clave, {
+        clave,
+        gradoAno: g,
+        seccion: s,
+        materias: [],
+        alumnos: []
+      });
+    }
+    if (!mapPorNorm.has(nk)) mapPorNorm.set(nk, clasesMap.get(clave));
+    if (asig.asignatura && !clasesMap.get(clave).materias.includes(asig.asignatura)) {
+      clasesMap.get(clave).materias.push(asig.asignatura);
+    }
+  }
+  for (const al of alumnosClase) {
+    const g = (al.gradoAno || "").trim();
+    const s = (al.seccion || "").trim();
+    const clave = `${g} | ${s}`;
+    const nk = normClave(g, s);
+    let destino = clasesMap.get(clave) || mapPorNorm.get(nk);
+    if (!destino && (g || s)) {
+      destino = {
+        clave,
+        gradoAno: g,
+        seccion: s,
+        materias: [],
+        alumnos: []
+      };
+      clasesMap.set(clave, destino);
+      mapPorNorm.set(nk, destino);
+    }
+    if (destino) {
+      destino.alumnos.push(al);
+    }
+  }
+} else {
 
 
 

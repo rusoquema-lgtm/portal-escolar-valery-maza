@@ -6787,6 +6787,8 @@ def guardar_calificacion(
 
 
 ):
+    if getattr(usuario, "rol", None) in ("director", "coordinador"):
+        raise HTTPException(status_code=403, detail="El rol director/coordinador es de solo consulta para calificaciones y asistencias.")
     if nota_20 < 0 or nota_20 > 20:
         raise HTTPException(status_code=400, detail="Nota fuera de rango (0 a 20)")
     nota_diaria_limpia = (nota_diaria or "").strip() or None
@@ -6862,6 +6864,8 @@ def editar_calificacion(
 
 
 ):
+    if getattr(usuario, "rol", None) in ("director", "coordinador"):
+        raise HTTPException(status_code=403, detail="El rol director/coordinador es de solo consulta para calificaciones y asistencias.")
 
 
 
@@ -7338,6 +7342,8 @@ def registrar_asistencia(
 
 
 ):
+    if getattr(usuario, "rol", None) in ("director", "coordinador"):
+        raise HTTPException(status_code=403, detail="El rol director/coordinador es de solo consulta para calificaciones y asistencias.")
 
 
 
@@ -7492,6 +7498,8 @@ def justificar_asistencia(
 
 
 ):
+    if getattr(usuario, "rol", None) in ("director", "coordinador"):
+        raise HTTPException(status_code=403, detail="El rol director/coordinador es de solo consulta para calificaciones y asistencias.")
 
 
 
@@ -7618,6 +7626,8 @@ def revisar_justificacion(
 
 
 ):
+    if getattr(usuario, "rol", None) in ("director", "coordinador"):
+        raise HTTPException(status_code=403, detail="El rol director/coordinador es de solo consulta para calificaciones y asistencias.")
 
 
 
@@ -7744,6 +7754,8 @@ def editar_asistencia(
 
 
 ):
+    if getattr(usuario, "rol", None) in ("director", "coordinador"):
+        raise HTTPException(status_code=403, detail="El rol director/coordinador es de solo consulta para calificaciones y asistencias.")
 
 
 
