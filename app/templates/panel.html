@@ -18542,6 +18542,8 @@ plicado eliminado
 
   try {
     const rolEval = {{ (usuario.rol or "") | tojson }};
+    const esSoloLecturaDirCoord = ["director", "coordinador"].includes(rolEval);
+    window.esSoloLecturaDirCoord = (typeof esSoloLecturaDirCoord !== 'undefined' ? esSoloLecturaDirCoord : Boolean(window.esSoloLecturaDirCoord));
     const asignacionesEval = [
       {% for a in (asignaciones_docente or []) %}
       {
@@ -18670,7 +18672,7 @@ plicado eliminado
 
     return '<div style="margin-bottom:8px; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc;">' +
       '<div style="font-size:0.74rem; font-weight:600; color:#0f172a; margin-bottom:4px;">' + lapsoEtiqueta + '</div>' +
-      (esSoloLecturaDirCoord ? '<div style="display:none;">' : '') + '<form method="post" action="' + actionUrl + '" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
+      ((typeof esSoloLecturaDirCoord !== 'undefined' ? esSoloLecturaDirCoord : Boolean(window.esSoloLecturaDirCoord)) ? '<div style="display:none;">' : '') + '<form method="post" action="' + actionUrl + '" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
         '<input type="hidden" name="matricula_id" value="' + al.matriculaId + '" />' +
         '<input type="hidden" name="asignatura" value="' + info.asignatura + '" />' +
         '<input type="hidden" name="lapso" value="' + lapsoEtiqueta + '" />' +
@@ -18678,7 +18680,7 @@ plicado eliminado
         '<input type="hidden" name="tipo_calificacion" value="definitiva_lapso" />' +
         '<input type="number" name="nota_20" step="0.01" min="0" max="20" value="' + valActual + '" required class="inp" style="width:88px;" placeholder="0-20" />' +
         '<button type="submit" class="btn btn-sm">' + textoBtn + '</button>' +
-      '</form>' + (esSoloLecturaDirCoord ? '</div>' : '') +
+      '</form>' + ((typeof esSoloLecturaDirCoord !== 'undefined' ? esSoloLecturaDirCoord : Boolean(window.esSoloLecturaDirCoord)) ? '</div>' : '') +
       '<div style="margin-top:3px; font-size:0.76rem; color:#334155;">' + estadoHtml + '</div>' +
     '</div>';
   }
@@ -18743,7 +18745,7 @@ plicado eliminado
                 '<strong>' + Number(d.nota20).toFixed(2) + '</strong>' +
                 (d.notaDiaria ? (' · ' + d.notaDiaria) : '') +
                 (d.fecha ? (' <small>(' + d.fecha + ')</small>') : '') +
-                (esSoloLecturaDirCoord ? '' : '<button type="button" onclick="window.toggleEditarDiariaEval(' + d.id + ')" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:6px; padding:1px 6px; font-size:0.72rem; cursor:pointer; font-weight:600;">Editar</button>') +
+                ((typeof esSoloLecturaDirCoord !== 'undefined' ? esSoloLecturaDirCoord : Boolean(window.esSoloLecturaDirCoord)) ? '' : '<button type="button" onclick="window.toggleEditarDiariaEval(' + d.id + ')" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:6px; padding:1px 6px; font-size:0.72rem; cursor:pointer; font-weight:600;">Editar</button>') +
               '</span>' +
               '<div id="edit-diaria-box-' + d.id + '" style="display:none; margin-top:4px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc;">' +
                 '<form method="post" action="/calificaciones/' + d.id + '/editar" style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:0;">' +
@@ -18775,7 +18777,7 @@ plicado eliminado
           '</td>' +
           '<td>' +
             '<div style="margin-bottom:6px;">' + chipsDiarias + '</div>' +
-            (esSoloLecturaDirCoord ? '<div style="display:none;">' : '') + '<form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
+            ((typeof esSoloLecturaDirCoord !== 'undefined' ? esSoloLecturaDirCoord : Boolean(window.esSoloLecturaDirCoord)) ? '<div style="display:none;">' : '') + '<form method="post" action="/calificaciones/guardar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0;">' +
               '<input type="hidden" name="matricula_id" value="' + al.matriculaId + '" />' +
               '<input type="hidden" name="asignatura" value="' + info.asignatura + '" />' +
               '<input type="hidden" name="lapso" value="' + lapsoActual + '" />' +
@@ -18784,7 +18786,7 @@ plicado eliminado
               '<input type="number" name="nota_20" step="0.01" min="0" max="20" required class="inp" style="width:92px;" placeholder="Nota (0-20)" />' +
               '<input type="text" name="nota_diaria" class="inp" style="min-width:150px; flex:1;" placeholder="Tarea o actividad diaria..." />' +
               '<button type="submit" class="btn btn-sm">+ Nota diaria</button>' +
-            '</form>' + (esSoloLecturaDirCoord ? '</div>' : '') +
+            '</form>' + ((typeof esSoloLecturaDirCoord !== 'undefined' ? esSoloLecturaDirCoord : Boolean(window.esSoloLecturaDirCoord)) ? '</div>' : '') +
           '</td>' +
           '<td>' +
             renderFormLapso(al, info, fechaActual, "1er Momento", "1er Lapso", reg1er) +
@@ -26053,6 +26055,7 @@ plicado eliminado
 
 
             const rolUsuario = {{ (usuario.rol or "") | tojson }};
+            window.rolUsuarioPanel = rolUsuario;
             const esSoloLecturaDirCoord = ["director", "coordinador"].includes(rolUsuario);
 
 
