@@ -6604,6 +6604,22 @@
 
 
 
+
+<style>
+/* LAYOUT_DERECHA_MENU_FIJO */
+.app-layout, .panel-layout, .main-layout, .dashboard-layout, .layout-principal {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+}
+.section-view.active {
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+</style>
+
 </head>
 
 
@@ -43087,6 +43103,52 @@ plicado eliminado
     reordenarArriba();
   }
   setTimeout(reordenarArriba, 120);
+})();
+</script>
+
+
+<script>
+/* LAYOUT_DERECHA_MENU_FIJO */
+(function() {
+  function alinearDerechaMenu() {
+    const activa = document.querySelector(".section-view.active") ||
+                   document.getElementById("view-avisos") ||
+                   document.getElementById("view-partes") ||
+                   document.getElementById("view-horario") ||
+                   document.getElementById("view-matricula_form");
+    if (!activa) return;
+
+    const parent = activa.parentElement;
+    if (parent) {
+      const cs = window.getComputedStyle(parent);
+      if (cs.display === "block" || cs.flexDirection === "column") {
+        parent.style.setProperty("display", "flex", "important");
+        parent.style.setProperty("flex-direction", "row", "important");
+        parent.style.setProperty("align-items", "flex-start", "important");
+      }
+    }
+
+    document.querySelectorAll(".section-view").forEach(function(sec) {
+      if (sec.classList.contains("active")) {
+        sec.style.setProperty("display", "block", "important");
+        sec.style.setProperty("flex", "1 1 auto", "important");
+        sec.style.setProperty("min-width", "0", "important");
+        sec.style.setProperty("margin-top", "0", "important");
+      } else {
+        sec.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", alinearDerechaMenu);
+  } else {
+    alinearDerechaMenu();
+  }
+  document.addEventListener("click", function() {
+    setTimeout(alinearDerechaMenu, 40);
+  });
+  setTimeout(alinearDerechaMenu, 150);
 })();
 </script>
 
