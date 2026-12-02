@@ -6605,21 +6605,24 @@
 
 
 
+
+
 <style>
-/* LAYOUT_DERECHA_MENU_FIJO */
-.app-layout, .panel-layout, .main-layout, .dashboard-layout, .layout-principal {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: flex-start !important;
-  width: 100% !important;
+/* LAYOUT_MENU_IZQ_CONTENIDO_DER */
+.section-view {
+  order: 2 !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  margin-top: 0 !important;
 }
 .section-view.active {
   display: block !important;
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
+}
+.section-view:not(.active) {
+  display: none !important;
 }
 </style>
-
 </head>
 
 
@@ -43107,79 +43110,41 @@ plicado eliminado
 </script>
 
 
-<script>
-/* LAYOUT_DERECHA_MENU_FIJO */
-(function() {
-  function alinearDerechaMenu() {
-    const activa = document.querySelector(".section-view.active") ||
-                   document.getElementById("view-avisos") ||
-                   document.getElementById("view-partes") ||
-                   document.getElementById("view-horario") ||
-                   document.getElementById("view-matricula_form");
-    if (!activa) return;
 
-    const parent = activa.parentElement;
-    if (parent) {
-      const cs = window.getComputedStyle(parent);
-      if (cs.display === "block" || cs.flexDirection === "column") {
-        parent.style.setProperty("display", "flex", "important");
-        parent.style.setProperty("flex-direction", "row", "important");
-        parent.style.setProperty("align-items", "flex-start", "important");
-      }
-    }
 
-    document.querySelectorAll(".section-view").forEach(function(sec) {
-      if (sec.classList.contains("active")) {
-        sec.style.setProperty("display", "block", "important");
-        sec.style.setProperty("flex", "1 1 auto", "important");
-        sec.style.setProperty("min-width", "0", "important");
-        sec.style.setProperty("margin-top", "0", "important");
-      } else {
-        sec.style.setProperty("display", "none", "important");
-      }
-    });
-  }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", alinearDerechaMenu);
-  } else {
-    alinearDerechaMenu();
-  }
-  document.addEventListener("click", function() {
-    setTimeout(alinearDerechaMenu, 40);
-  });
-  setTimeout(alinearDerechaMenu, 150);
-})();
-</script>
 
 
 <script>
-/* MENU_IZQUIERDA_CONTENIDO_DERECHA */
+/* LAYOUT_MENU_IZQ_CONTENIDO_DER */
 (function() {
-  function colocarIzquierdaDerecha() {
-    const secActiva = document.querySelector(".section-view.active") ||
-                     document.querySelector(".section-view[style*='display: block']") ||
-                     document.querySelector(".section-view[style*='display:block']");
+  function fijarMenuIzquierda() {
     const itemMenu = document.querySelector(".menu-item");
     if (!itemMenu) return;
 
-    // Buscar el contenedor del menú lateral (el ancestro más cercano con varios .menu-item o alto vertical)
     let sidebar = itemMenu.parentElement;
     while (sidebar && sidebar !== document.body) {
-      const countItems = sidebar.querySelectorAll(".menu-item").length;
-      if (countItems >= 4 && sidebar.parentElement) break;
+      if (sidebar.querySelectorAll(".menu-item").length >= 4 && sidebar.parentElement) break;
       sidebar = sidebar.parentElement;
     }
+
+    const secActiva = document.querySelector(".section-view.active") ||
+                     document.getElementById("view-avisos") ||
+                     document.getElementById("view-partes") ||
+                     document.getElementById("view-horario") ||
+                     document.getElementById("view-matricula_form");
 
     const wrap = (secActiva && secActiva.parentElement) || (sidebar && sidebar.parentElement);
     if (wrap && wrap !== document.body) {
       wrap.style.setProperty("display", "flex", "important");
       wrap.style.setProperty("flex-direction", "row", "important");
       wrap.style.setProperty("align-items", "flex-start", "important");
+      wrap.style.setProperty("justify-content", "flex-start", "important");
       wrap.style.setProperty("width", "100%", "important");
     }
 
     if (sidebar) {
+      sidebar.style.setProperty("order", "1", "important");
       sidebar.style.setProperty("flex", "0 0 250px", "important");
       sidebar.style.setProperty("width", "250px", "important");
       sidebar.style.setProperty("min-width", "220px", "important");
@@ -43187,31 +43152,33 @@ plicado eliminado
     }
 
     document.querySelectorAll(".section-view").forEach(function(sec) {
+      sec.style.setProperty("order", "2", "important");
       if (sec === secActiva || sec.classList.contains("active")) {
+        sec.classList.add("active");
         sec.style.setProperty("display", "block", "important");
-        sec.style.setProperty("flex", "1 1 0", "important");
+        sec.style.setProperty("flex", "1 1 auto", "important");
         sec.style.setProperty("min-width", "0", "important");
         sec.style.setProperty("width", "auto", "important");
         sec.style.setProperty("margin-top", "0", "important");
       } else {
+        sec.classList.remove("active");
         sec.style.setProperty("display", "none", "important");
       }
     });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", colocarIzquierdaDerecha);
+    document.addEventListener("DOMContentLoaded", fijarMenuIzquierda);
   } else {
-    colocarIzquierdaDerecha();
+    fijarMenuIzquierda();
   }
   document.addEventListener("click", function() {
-    setTimeout(colocarIzquierdaDerecha, 50);
+    setTimeout(fijarMenuIzquierda, 50);
   });
-  window.addEventListener("resize", colocarIzquierdaDerecha);
-  setTimeout(colocarIzquierdaDerecha, 150);
+  window.addEventListener("resize", fijarMenuIzquierda);
+  setTimeout(fijarMenuIzquierda, 150);
 })();
 </script>
-
 </body>
 
 
